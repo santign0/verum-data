@@ -139,6 +139,11 @@ const NIIF_TEXT = [
   " Costos financieros ",
   "9",
   "     (17.866.594.346)",
+  " Resultado antes del impuesto a las ganancias ",
+  "19.588.792.844",
+  " Impuesto a las ganancias ",
+  "11",
+  "     (7.693.188.533)",
   " Resultado del ejercicio ",
   "11.895.604.311",
 ].join("\n");
@@ -175,5 +180,11 @@ describe("parse_balance — formato NIIF real (T-201/Havanna)", () => {
   it("no confunde el nº de nota con un monto", () => {
     // 'Ingresos por ventas / 7 / 157.888...' no debe devolver 7
     expect(r.sales).not.toBe(7);
+  });
+
+  it("deriva la tasa de impuesto efectiva del estado de resultados", () => {
+    // (19.588.792.844 − 11.895.604.311) / 19.588.792.844 ≈ 0.3927
+    expect(r.tax_rate).toBeCloseTo(0.3927, 3);
+    expect(r.missing_fields).not.toContain("tax_rate");
   });
 });
