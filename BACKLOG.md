@@ -41,20 +41,24 @@
 **Aceptación:** Unit test: `get_market_data({ticker:"YETI"})` devuelve beta 1.2 y todos los campos del spec.
 
 ### T-104 · Tool `calc_wacc`
-**Qué:** Implementa WACC según spec §5.1 (CAPM + riesgo país; Kd del balance; tax shield).
-**Aceptación:** Unit tests con caso de referencia calculado a mano (documentado en el test). Devuelve desglose por componente, no solo el número final.
+**Qué:** Implementa WACC según spec §5.1: **beta desapalancado del comparable y reapalancado con la estructura de capital de la PyME** (Hamada), CAPM + riesgo país, Kd del balance con tax shield, y **ajuste por inflación (Fisher)** a pesos nominales. No usar el beta del comparable directo.
+**Aceptación:** Unit tests con caso de referencia calculado a mano (documentado en el test, incluyendo βu, βL_pyme y el ajuste por inflación). Devuelve desglose por componente, no solo el número final.
 
 ### T-105 · Tool `project_cashflow`
-**Qué:** Proyección de flujos años 0–5 desde supuestos (inversión inicial, ventas base, crecimiento %, costos fijos/variables, plazos de cobro/pago, impuestos).
-**Aceptación:** Unit tests: caso base documentado; los flujos reflejan el descalce de plazos (capital de trabajo); año 0 = −inversión.
+**Qué:** Proyección de flujos años 0–5 (nominales) desde supuestos: inversión inicial, ventas base, crecimiento %, costos fijos/variables, plazos de cobro/pago (90–110d). **Impuestos explícitos sobre ventas: Ingresos Brutos 4,33% + tasa municipal** (según municipio, mock en fixtures). **Amortización derivada del valor y vida útil de los activos** del balance (no supuesto del usuario). Impuesto a las ganancias sobre EBIT positivo.
+**Aceptación:** Unit tests: caso base documentado; los flujos reflejan el descalce de plazos (capital de trabajo) y los impuestos sobre ventas; amortización = valor_activos/vida_útil; año 0 = −inversión.
 
 ### T-106 · Tool `calc_npv`
-**Qué:** VPN = Σ FCFₜ/(1+WACC)ᵗ − I₀. Devuelve VPN, TIR, veredicto `"verde"|"rojo"` y explicación en lenguaje de dueño de PyME.
-**Aceptación:** Unit tests contra valores verificados con fórmulas financieras estándar (comparar con cálculo numpy/Excel documentado).
+**Qué:** VPN = Σ FCFₜ/(1+WACC)ᵗ. Devuelve VPN, TIR, veredicto de **tres niveles** `"verde"|"amarillo"|"rojo"` (§5.4, banda del amarillo `|VPN| < 5%·I₀`) y explicación en lenguaje de dueño de PyME con el mensaje de la guía para cada nivel.
+**Aceptación:** Unit tests contra valores verificados con fórmulas financieras estándar (numpy/Excel documentado), incluyendo un caso de cada veredicto (verde/amarillo/rojo) y la frontera de la banda.
 
 ### T-107 · Tool `calc_term_gap`
 **Qué:** Valor presente real de una venta cobrada a N días vs. pago a proveedores a M días, con tasa anual dada. Reproduce el ejemplo del spec: $100 a 110 días con tasa alta ≈ $84.
 **Aceptación:** Unit test con el ejemplo del spec; devuelve pérdida absoluta y % por descalce.
+
+### T-108 · Tool `calc_apv`
+**Qué:** APV (Adjusted Present Value) según spec §5.2, para nuevas unidades de negocio con deuda significativa donde el apalancamiento NO es estable: `APV = VPN(flujos, Ku) + VP(escudo fiscal)`. Ku = costo de capital sin apalancar (beta desapalancado) ajustado por inflación; escudo fiscal `t·interés_t` descontado a Kd. Devuelve veredicto de tres niveles (§5.4) y desglose (base sin deuda + valor del escudo).
+**Aceptación:** Unit tests con caso de referencia a mano (VPN sin deuda + VP del escudo); valida que con deuda 0 APV = VPN sin apalancar. Documentar cuándo la IA elige APV vs. WACC.
 
 ---
 
@@ -110,8 +114,8 @@
 T-001 → todo lo demás
 T-002 → T-201, T-202, T-204
 T-003 → T-102, T-103, T-201, T-301
-T-101 → T-102…T-107
-T-102…T-107 → T-202
+T-101 → T-102…T-108
+T-102…T-108 → T-202
 T-202 → T-203 → T-204 → T-205
 T-205 → T-301 → T-302 → T-303 → T-304
 ```
