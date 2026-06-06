@@ -42,8 +42,63 @@ export const outputShape = {
 export const outputSchema = z.object(outputShape);
 export type ProjectCashflowOutput = z.infer<typeof outputSchema>;
 
-export function run(_input: ProjectCashflowInput): ProjectCashflowOutput {
-  throw new Error("project_cashflow: no implementado todavía (ver T-105)");
+export function run(input: ProjectCashflowInput): ProjectCashflowOutput {
+  const {
+    initial_investment,
+    base_sales,
+    growth_rate,
+    variable_cost_ratio,
+    fixed_costs,
+    depreciation,
+    tax_rate,
+    collection_days,
+    payment_days,
+    years,
+  } = input;
+
+  const rows: ProjectCashflowOutput["rows"] = [];
+  const cashflows: number[] = [-initial_investment]; // año 0
+
+  let prevWorkingCapital = 0;
+
+  for (let t = 1; t <= years; t++) {
+    const sales = base_sales * (1 + growth_rate) ** (t - 1);
+    const variable_costs = variable_cost_ratio * sales;
+    const ebit = sales - variable_costs - fixed_costs - depreciation;
+
+    // Sin escudo fiscal cuando hay pérdida (simplificación del MVP).
+    const taxes = ebit > 0 ? ebit * tax_rate : 0;
+    const nopat = ebit - taxes;
+
+    // Descalce de plazos → capital de trabajo:
+    //   cuentas por cobrar = ventas · (días de cobro / 365)
+    //   cuentas por pagar  = compras (≈ costos variables) · (días de pago / 365)
+    const accountsReceivable = sales * (collection_days / 365);
+    const accountsPayable = variable_costs * (payment_days / 365);
+    const working_capital = accountsReceivable - accountsPayable;
+    const change_in_working_capital = working_capital - prevWorkingCapital;
+    prevWorkingCapital = working_capital;
+
+    // La amortización no es salida de caja; un aumento de WC consume caja.
+    const free_cash_flow = nopat + depreciation - change_in_working_capital;
+
+    rows.push({
+      year: t,
+      sales,
+      variable_costs,
+      fixed_costs,
+      depreciation,
+      ebit,
+      taxes,
+      nopat,
+      working_capital,
+      change_in_working_capital,
+      free_cash_flow,
+    });
+    cashflows.push(free_cash_flow);
+  }
+
+  return outputSchema.parse({ rows, cashflows });
 }
 
 export const def: ToolDef = {
