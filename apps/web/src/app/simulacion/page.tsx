@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ParseBalanceOutput } from "@cashflow/mcp-server/tools/parse-balance";
+import { Chat } from "@/components/Chat";
 
 type FieldKind = "money" | "percent" | "days" | "year";
 type NumericKey = Exclude<keyof ParseBalanceOutput, "confidence" | "missing_fields">;
@@ -78,6 +79,7 @@ export default function SimulacionPage() {
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [values, setValues] = useState<Values | null>(null);
+  const [parsed, setParsed] = useState<ParseBalanceOutput | null>(null);
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [persisted, setPersisted] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -96,9 +98,10 @@ export default function SimulacionPage() {
         setStatus("error");
         return;
       }
-      const parsed = data.parsed as ParseBalanceOutput;
-      setValues(toValues(parsed));
-      setMissing(new Set(parsed.missing_fields));
+      const parsedData = data.parsed as ParseBalanceOutput;
+      setParsed(parsedData);
+      setValues(toValues(parsedData));
+      setMissing(new Set(parsedData.missing_fields));
       setPersisted(Boolean(data.persisted));
       setStatus("done");
     } catch {
@@ -216,6 +219,10 @@ export default function SimulacionPage() {
             ))}
           </div>
         </section>
+      )}
+
+      {status === "done" && parsed && values && (
+        <Chat balance={{ ...parsed, ...values }} />
       )}
     </main>
   );
