@@ -20,12 +20,13 @@ export const inputShape = {
   risk_free: z.number().describe("Tasa libre de riesgo (T-bond US, decimal)"),
   comparable_beta: z.number().describe("Beta apalancado del comparable global (ej. YETI)"),
   comparable_debt_to_equity: z.number().nonnegative().describe("D/E del comparable"),
+  debt_beta: z.number().default(0.2).describe("Beta de la deuda (promedio de mercado ~0.2)"),
   market_premium: z.number().describe("Prima de mercado (decimal)"),
   country_risk_bps: z.number().describe("Riesgo país en puntos básicos (ej. 650)"),
   inflation_annual: z.number().describe("Inflación anual esperada (decimal) — ajuste mandatorio"),
 } as const;
 export const inputSchema = z.object(inputShape);
-export type CalcWaccInput = z.infer<typeof inputSchema>;
+export type CalcWaccInput = z.input<typeof inputSchema>;
 
 export const outputShape = {
   wacc: z.number().describe("WACC nominal en pesos (ajustado por inflación) — tasa de descuento"),
@@ -36,6 +37,7 @@ export const outputShape = {
   weight_debt: z.number(),
   beta_unlevered: z.number(),
   beta_relevered: z.number(),
+  debt_beta: z.number(),
   pyme_debt_to_equity: z.number(),
   risk_free: z.number(),
   market_premium: z.number(),
@@ -50,7 +52,8 @@ function pct(x: number): string {
   return `${(x * 100).toFixed(1)}%`;
 }
 
-export function run(input: CalcWaccInput): CalcWaccOutput {
+export function run(rawInput: CalcWaccInput): CalcWaccOutput {
+  const input = inputSchema.parse(rawInput); // aplica default de debt_beta
   const {
     equity,
     debt,
@@ -59,16 +62,18 @@ export function run(input: CalcWaccInput): CalcWaccOutput {
     risk_free,
     comparable_beta,
     comparable_debt_to_equity,
+    debt_beta,
     market_premium,
     inflation_annual,
   } = input;
 
   const country_risk = input.country_risk_bps / 10000;
 
-  // Desapalancar el beta del comparable y reapalancar con la D/E de la PyME.
+  // Desapalancar el beta del comparable y reapalancar con la D/E de la PyME,
+  // considerando el beta de la deuda (Hamada con deuda riesgosa).
   const pyme_debt_to_equity = debt / equity;
-  const beta_unlevered = unleverBeta(comparable_beta, comparable_debt_to_equity, tax_rate);
-  const beta_relevered = releverBeta(beta_unlevered, pyme_debt_to_equity, tax_rate);
+  const beta_unlevered = unleverBeta(comparable_beta, comparable_debt_to_equity, tax_rate, debt_beta);
+  const beta_relevered = releverBeta(beta_unlevered, pyme_debt_to_equity, tax_rate, debt_beta);
 
   // Ke (CAPM + riesgo país) y Kd con escudo fiscal.
   const ke = capm(risk_free, beta_relevered, market_premium, country_risk);
@@ -97,6 +102,7 @@ export function run(input: CalcWaccInput): CalcWaccOutput {
     weight_debt,
     beta_unlevered,
     beta_relevered,
+    debt_beta,
     pyme_debt_to_equity,
     risk_free,
     market_premium,

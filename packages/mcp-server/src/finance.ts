@@ -2,14 +2,33 @@
  * Helpers financieros puros compartidos por las tools (SPEC §5).
  */
 
-/** Desapalanca un beta (Hamada): quita el efecto de la deuda del comparable. */
-export function unleverBeta(betaLevered: number, debtToEquity: number, taxRate: number): number {
-  return betaLevered / (1 + (1 - taxRate) * debtToEquity);
+/**
+ * Desapalanca un beta (Hamada con deuda riesgosa): quita el efecto de la deuda
+ * del comparable, considerando el beta de la deuda (βd).
+ *   βu = (βL + βd·(1−t)·(D/E)) / (1 + (1−t)·(D/E))
+ * Con βd = 0 se reduce a la fórmula clásica.
+ */
+export function unleverBeta(
+  betaLevered: number,
+  debtToEquity: number,
+  taxRate: number,
+  debtBeta = 0,
+): number {
+  const factor = (1 - taxRate) * debtToEquity;
+  return (betaLevered + debtBeta * factor) / (1 + factor);
 }
 
-/** Reapalanca un beta con la estructura de capital (D/E) de la PyME. */
-export function releverBeta(betaUnlevered: number, debtToEquity: number, taxRate: number): number {
-  return betaUnlevered * (1 + (1 - taxRate) * debtToEquity);
+/**
+ * Reapalanca un beta con la estructura de capital (D/E) de la PyME:
+ *   βL = βu + (βu − βd)·(1−t)·(D/E)
+ */
+export function releverBeta(
+  betaUnlevered: number,
+  debtToEquity: number,
+  taxRate: number,
+  debtBeta = 0,
+): number {
+  return betaUnlevered + (betaUnlevered - debtBeta) * (1 - taxRate) * debtToEquity;
 }
 
 /** CAPM + riesgo país: Ke = rf + beta·premium + riesgo país. */

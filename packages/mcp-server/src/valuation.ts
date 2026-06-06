@@ -58,6 +58,7 @@ export function runValuation(rawInput: ValuationInput): Valuation {
     risk_free: market.t_bond_10y,
     comparable_beta: market.beta,
     comparable_debt_to_equity: market.debt_to_equity,
+    debt_beta: market.debt_beta,
     market_premium: market.market_premium,
     country_risk_bps: market.country_risk_bps,
     inflation_annual: market.inflation_annual,
