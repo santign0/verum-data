@@ -79,9 +79,11 @@ pnpm --filter @cashflow/mcp-server build
 
 ## Deploy en Vercel
 
-- **Root Directory**: la raíz del repo (usa `vercel.json`, que buildea primero el
-  `mcp-server` y luego la web).
-- Cargar las env vars en el proyecto de Vercel.
+- **Root Directory**: `apps/web` (Vercel detecta el workspace pnpm y instala desde la raíz).
+- **Build Command** (`apps/web/vercel.json`): buildea primero el `mcp-server` y luego la web.
+- Cargar las env vars en el proyecto de Vercel (`AWS_*`, `LLM_MODEL`, opcional `SUPABASE_*`).
+  Con `vercel env add` o desde el dashboard. Sin las de Bedrock, el chat devuelve error
+  controlado; la landing y la ingesta de balance funcionan igual.
 - **Gate de CI**: ningún deploy a producción sin `pnpm -r test` y `pnpm e2e` en verde
   (lint + build + unit + E2E). Los pushes a `main` con CI rojo no se promueven a prod.
 
