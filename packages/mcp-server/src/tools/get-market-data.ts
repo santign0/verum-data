@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { ToolDef } from "./types.js";
 import { marketDataSchema, type MarketData } from "../fixtures/market-data.schema.js";
+// Import estático del JSON: funciona en Node (con copy a dist) y al bundlear (webpack).
+import marketData from "../fixtures/market-data.json" with { type: "json" };
 
 /**
  * get_market_data — datos de mercado MOCKEADOS desde market-data.json.
@@ -36,12 +37,10 @@ export type GetMarketDataOutput = z.infer<typeof outputSchema>;
 
 let cache: MarketData | null = null;
 
-/** Carga y valida market-data.json (cacheado). El build copia el JSON a dist/fixtures. */
+/** Valida market-data.json (cacheado). El build copia el JSON a dist/fixtures. */
 export function loadMarketData(): MarketData {
   if (cache) return cache;
-  const url = new URL("../fixtures/market-data.json", import.meta.url);
-  const raw = JSON.parse(readFileSync(url, "utf-8"));
-  cache = marketDataSchema.parse(raw);
+  cache = marketDataSchema.parse(marketData);
   return cache;
 }
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ParseBalanceOutput } from "@cashflow/mcp-server/tools/parse-balance";
 import { Chat } from "@/components/Chat";
+import { ExportButton } from "@/components/ExportButton";
 
 type FieldKind = "money" | "percent" | "days" | "year";
 type NumericKey = Exclude<keyof ParseBalanceOutput, "confidence" | "missing_fields">;
@@ -162,15 +163,18 @@ export default function SimulacionPage() {
 
       {status === "done" && values && (
         <section className="mt-8">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Partidas extraídas</h2>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                persisted ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-              }`}
-            >
-              {persisted ? "Guardado en la base" : "No persistido (demo local)"}
-            </span>
+            <div className="flex items-center gap-2">
+              {parsed && <ExportButton balance={{ ...parsed, ...values }} />}
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  persisted ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                }`}
+              >
+                {persisted ? "Guardado" : "Demo local"}
+              </span>
+            </div>
           </div>
 
           {missing.size > 0 && (

@@ -15,6 +15,7 @@
       "types": "./dist/tools/parse-balance.d.ts",
       "import": "./dist/tools/parse-balance.js"
     },
+    "./valuation": { "types": "./dist/valuation.d.ts", "import": "./dist/valuation.js" },
     "./finance": { "types": "./dist/finance.d.ts", "import": "./dist/finance.js" }
   },
   "scripts": {
