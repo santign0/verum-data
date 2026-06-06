@@ -51,69 +51,221 @@ export function parseEsNumber(raw: string): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
+/**
+ * Extrae el primer monto que aparece en una ventana de texto. Soporta:
+ *  - formato real (estados NIIF): separador de miles "1.234.567", negativos
+ *    entre paréntesis "(1.234)", dos columnas (toma la primera = año más reciente);
+ *  - formato simple del fixture: "$ 820".
+ * Ignora números cortos sin separador de miles (referencias a notas: 7, 13).
+ */
+export function extractAmount(window: string): number | null {
+  // 1) Monto con separador de miles (real). Exige ≥2 grupos de miles (≥1.000.000)
+  //    para no confundir referencias a notas ("10.2") ni números chicos sueltos.
+  const miles = window.match(/\(?\s*-?\s*\d{1,3}(?:\.\d{3}){2,}(?:,\d+)?\s*\)?/);
+  if (miles) return parseAmountToken(miles[0]);
+  // 2) Monto estilo fixture: "$ 820" o "$ -520".
+  const fix = window.match(/\$\s*-?\d+(?:[.,]\d+)?/);
+  if (fix) return parseAmountToken(fix[0]);
+  return null;
+}
+
+function parseAmountToken(raw: string): number | null {
+  const negative = raw.includes("(") || /-/.test(raw);
+  const cleaned = raw.replace(/[()$\s-]/g, "");
+  const n = parseEsNumber(cleaned);
+  if (n === null) return null;
+  return negative ? -Math.abs(n) : n;
+}
+
 type Kind = "money" | "percent" | "days" | "year";
 
 interface FieldCfg {
   key: keyof ParseBalanceOutput;
-  re: RegExp;
+  /** Etiquetas candidatas (fixture + estados reales). */
+  labels: RegExp[];
   kind: Kind;
-  /** Para egresos: normaliza a magnitud positiva (el ER los muestra negativos). */
+  /** Para egresos: normaliza a magnitud positiva. */
   abs?: boolean;
+  /** Captura directa (percent/days/year): grupo 1 = número. */
+  direct?: RegExp[];
 }
 
-// El texto de pdf-parse concatena etiqueta y valor: "Ventas$ 820".
-const NUM = String.raw`(-?[\d.,]+)`;
+// Negative lookahead para que "Total del Activo/Pasivo" no matchee "... corriente".
+const NOT_CORRIENTE = String.raw`(?![\s ]*(?:[Nn]o[\s ]+)?[Cc]orriente)`;
+
 const FIELDS: FieldCfg[] = [
-  { key: "fiscal_year", re: /Ejercicio\s+(\d{4})/i, kind: "year" },
-  { key: "assets_current", re: new RegExp(`Activo Corriente\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "assets_non_current", re: new RegExp(`Activo No Corriente\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "assets_total", re: new RegExp(`TOTAL ACTIVO\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "liabilities_current", re: new RegExp(`Pasivo Corriente\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "liabilities_non_current", re: new RegExp(`Pasivo No Corriente\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "liabilities_total", re: new RegExp(`TOTAL PASIVO\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "equity", re: new RegExp(`Patrimonio Neto\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "sales", re: new RegExp(`Ventas\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "cogs", re: new RegExp(`Costo de mercader[ií]as vendidas\\$\\s*${NUM}`, "i"), kind: "money", abs: true },
-  { key: "opex", re: new RegExp(`Gastos de administraci[oó]n y comercializaci[oó]n\\$\\s*${NUM}`, "i"), kind: "money", abs: true },
-  { key: "depreciation", re: new RegExp(`Amortizaciones del ejercicio\\$\\s*${NUM}`, "i"), kind: "money", abs: true },
-  { key: "ebit", re: new RegExp(`Resultado operativo \\(EBIT\\)\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "interest", re: new RegExp(`Intereses y gastos financieros\\$\\s*${NUM}`, "i"), kind: "money", abs: true },
-  { key: "net_income", re: new RegExp(`Resultado neto\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "financial_debt", re: new RegExp(`Deuda financiera total\\$\\s*${NUM}`, "i"), kind: "money" },
-  { key: "cost_of_debt", re: new RegExp(`Costo de deuda \\(Kd\\)[^%\\d]*${NUM}\\s*%`, "i"), kind: "percent" },
-  { key: "tax_rate", re: new RegExp(`Tasa de impuesto a las ganancias[^%\\d]*${NUM}\\s*%`, "i"), kind: "percent" },
-  { key: "collection_days", re: new RegExp(`Plazo promedio de cobro[^\\d]*${NUM}\\s*d[ií]as`, "i"), kind: "days" },
-  { key: "payment_days", re: new RegExp(`Plazo promedio de pago a proveedores[^\\d]*${NUM}\\s*d[ií]as`, "i"), kind: "days" },
+  {
+    key: "fiscal_year",
+    kind: "year",
+    labels: [],
+    direct: [/Ejercicio\s+(\d{4})/i, /\b31[.\/]12[.\/](\d{4})/, /diciembre de (\d{4})/i],
+  },
+  {
+    key: "assets_current",
+    kind: "money",
+    labels: [/Total (?:del )?Activo[\s ]+[Cc]orriente/],
+  },
+  {
+    key: "assets_non_current",
+    kind: "money",
+    labels: [/Total (?:del )?Activo[\s ]+[Nn]o[\s ]+[Cc]orriente/],
+  },
+  {
+    key: "assets_total",
+    kind: "money",
+    labels: [new RegExp(`(?:Total del Activo|TOTAL ACTIVO)${NOT_CORRIENTE}`)],
+  },
+  {
+    key: "liabilities_current",
+    kind: "money",
+    labels: [/Total (?:del )?Pasivo[\s ]+[Cc]orriente/],
+  },
+  {
+    key: "liabilities_non_current",
+    kind: "money",
+    labels: [/Total (?:del )?Pasivo[\s ]+[Nn]o[\s ]+[Cc]orriente/],
+  },
+  {
+    key: "liabilities_total",
+    kind: "money",
+    labels: [new RegExp(`(?:Total del Pasivo|TOTAL PASIVO)${NOT_CORRIENTE}`)],
+  },
+  {
+    key: "equity",
+    kind: "money",
+    labels: [/Total (?:del )?[Pp]atrimonio(?:[\s ]+[Nn]eto)?/],
+  },
+  {
+    key: "sales",
+    kind: "money",
+    labels: [/Ingresos por ventas/i, /(?<!por )\bVentas\b/i],
+  },
+  {
+    key: "cogs",
+    kind: "money",
+    abs: true,
+    labels: [/Costo de ventas/i, /Costo de mercader[ií]as vendidas/i],
+  },
+  {
+    key: "opex",
+    kind: "money",
+    abs: true,
+    labels: [/Gastos de administraci[oó]n y comercializaci[oó]n/i, /Gastos administrativos/i],
+  },
+  {
+    key: "depreciation",
+    kind: "money",
+    abs: true,
+    labels: [/Amortizaciones del ejercicio/i, /Depreciaci[oó]n(?:es)?\b/i],
+  },
+  {
+    key: "ebit",
+    kind: "money",
+    labels: [/Ganancia operativa/i, /Resultado operativo(?:\s*\(EBIT\))?/i],
+  },
+  {
+    key: "interest",
+    kind: "money",
+    abs: true,
+    labels: [/Costos financieros/i, /Intereses y gastos financieros/i],
+  },
+  {
+    key: "net_income",
+    kind: "money",
+    labels: [/Resultado del ejercicio/i, /Ganancia del ejercicio/i, /Resultado neto/i],
+  },
+  {
+    key: "financial_debt",
+    kind: "money",
+    labels: [/Deuda financiera total/i],
+  },
+  {
+    key: "cost_of_debt",
+    kind: "percent",
+    labels: [],
+    direct: [/Costo de deuda \(Kd\)[^%\d]*(-?[\d.,]+)\s*%/i],
+  },
+  {
+    key: "tax_rate",
+    kind: "percent",
+    labels: [],
+    direct: [/Tasa de impuesto a las ganancias[^%\d]*(-?[\d.,]+)\s*%/i],
+  },
+  {
+    key: "collection_days",
+    kind: "days",
+    labels: [],
+    direct: [/Plazo promedio de cobro[^\d]*(-?[\d.,]+)\s*d[ií]as/i],
+  },
+  {
+    key: "payment_days",
+    kind: "days",
+    labels: [],
+    direct: [/Plazo promedio de pago a proveedores[^\d]*(-?[\d.,]+)\s*d[ií]as/i],
+  },
 ];
 
-function coerce(raw: string, kind: Kind, abs: boolean): number | null {
-  if (kind === "year") {
-    const y = Number.parseInt(raw, 10);
-    return Number.isNaN(y) ? null : y;
+const WINDOW = 60;
+
+/** Busca un campo monetario recorriendo las ocurrencias de cada etiqueta. */
+function findMoney(text: string, labels: RegExp[], abs: boolean): number | null {
+  for (const label of labels) {
+    const re = new RegExp(label.source, label.flags.includes("g") ? label.flags : label.flags + "g");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const start = m.index + m[0].length;
+      const value = extractAmount(text.slice(start, start + WINDOW));
+      if (value !== null) return abs ? Math.abs(value) : value;
+      if (m.index === re.lastIndex) re.lastIndex++; // evita loop con match vacío
+    }
   }
-  const n = parseEsNumber(raw);
-  if (n === null) return null;
-  if (kind === "percent") return n / 100;
-  return abs ? Math.abs(n) : n;
+  return null;
+}
+
+function findDirect(text: string, res: RegExp[], kind: Kind): number | null {
+  // El año fiscal es el ejercicio más reciente: tomamos el máximo año plausible
+  // entre todas las fechas de cierre (evita quedarnos con el comparativo anterior).
+  if (kind === "year") {
+    let best: number | null = null;
+    for (const re of res) {
+      const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+      let m: RegExpExecArray | null;
+      while ((m = g.exec(text)) !== null) {
+        const y = Number.parseInt(m[1], 10);
+        if (y >= 1990 && y <= 2100 && (best === null || y > best)) best = y;
+        if (m.index === g.lastIndex) g.lastIndex++;
+      }
+    }
+    return best;
+  }
+  for (const re of res) {
+    const m = re.exec(text);
+    if (!m) continue;
+    const n = parseEsNumber(m[1]);
+    if (n === null) continue;
+    return kind === "percent" ? n / 100 : n;
+  }
+  return null;
 }
 
 export function run(input: ParseBalanceInput): ParseBalanceOutput {
   const text = input.text;
   const confidence: Record<string, number> = {};
   const missing: string[] = [];
-
-  // Inicializa todos los campos numéricos en null.
   const out: Record<string, unknown> = {};
-  for (const f of FIELDS) out[f.key as string] = null;
 
   for (const f of FIELDS) {
-    const m = f.re.exec(text);
-    const value = m ? coerce(m[1], f.kind, f.abs ?? false) : null;
+    const key = f.key as string;
+    out[key] = null;
+    let value: number | null = null;
+    if (f.direct) value = findDirect(text, f.direct, f.kind);
+    if (value === null && f.labels.length > 0) value = findMoney(text, f.labels, f.abs ?? false);
+
     if (value === null) {
-      missing.push(f.key as string);
+      missing.push(key);
     } else {
-      out[f.key as string] = value;
-      confidence[f.key as string] = 0.95;
+      out[key] = value;
+      confidence[key] = 0.9;
     }
   }
 
