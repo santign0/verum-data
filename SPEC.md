@@ -102,10 +102,11 @@ assumptions    (id, session_id, key, value, source, created_at)  -- supuestos ac
 simulations    (id, session_id, inputs_json, cashflows_json, wacc, npv, irr, verdict, created_at)
 ```
 
-**4. LLM** — Claude vía **AWS Bedrock** (`@anthropic-ai/bedrock-sdk`, credenciales AWS). System prompt: consultor financiero senior que entrevista, cuestiona supuestos contra el balance y llama a las tools del MCP server. Nunca inventa números: todo cálculo pasa por las tools.
+**4. LLM** — Claude vía el **proxy del evento (LiteLLM sobre AWS Bedrock)**, consumido como la API de Anthropic normal (`@anthropic-ai/sdk` con `baseURL` + key `sk-...`). System prompt: consultor financiero senior que entrevista, cuestiona supuestos contra el balance y llama a las tools del MCP server. Nunca inventa números: todo cálculo pasa por las tools.
 
-Configuración y control de costos (créditos limitados, ~USD 195):
-- **Modelo configurable** vía `LLM_MODEL` = model ID de Bedrock (default Sonnet `us.anthropic.claude-sonnet-4-6-v1:0`; un Haiku en desarrollo). Credenciales AWS: `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (+ `AWS_SESSION_TOKEN` si son temporales).
+Configuración y control de costos (presupuesto ~USD 198 por equipo, tope absoluto):
+- **Conexión**: `ANTHROPIC_BASE_URL` (proxy), `ANTHROPIC_AUTH_TOKEN` (key `sk-...`), `NODE_TLS_REJECT_UNAUTHORIZED=0` (el proxy usa cert autofirmado).
+- **Modelo configurable** vía `LLM_MODEL` (`claude-sonnet-4-6` default; `claude-haiku-4-5`, ~3-5× más barato, en desarrollo).
 - **Prompt caching**: `cache_control` sobre el system prompt y el bloque del balance parseado (~90% menos costo de input por turno).
 - **Tope de loop**: máximo **15 tool calls por turno**; si se supera, cortar y devolver error amigable.
 - **max_tokens** ~2048 por llamada; **loggear usage** (input/output tokens) de cada request.
@@ -185,7 +186,7 @@ Archivo `packages/mcp-server/src/fixtures/market-data.json` con valores realista
 | Capa | Tecnología |
 |------|-----------|
 | Frontend + API | Next.js (App Router) en Vercel |
-| LLM | Claude vía AWS Bedrock (`@anthropic-ai/bedrock-sdk`, tool use) |
+| LLM | Claude vía proxy LiteLLM del evento (`@anthropic-ai/sdk` con baseURL, tool use) |
 | Tools financieras | MCP server TypeScript (`@modelcontextprotocol/sdk`) |
 | DB | Supabase (PostgreSQL) |
 | PDF parsing | extracción de texto en API route (`pdf-parse` o similar) + tool `parse_balance` |

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AnthropicBedrock } from "@anthropic-ai/bedrock-sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { loadEnv } from "@/lib/env";
 import { buildSystem, type Assumption } from "@/lib/agent/system-prompt";
 import { agentTools, executeTool, MAX_TOOL_CALLS } from "@/lib/agent/tools";
@@ -10,7 +10,15 @@ export const maxDuration = 60;
 
 loadEnv();
 
-const DEFAULT_MODEL = "us.anthropic.claude-sonnet-4-6-v1:0";
+// El proxy del evento (LiteLLM) usa un certificado autofirmado.
+if (
+  process.env.ANTHROPIC_BASE_URL &&
+  !process.env.ANTHROPIC_BASE_URL.includes("api.anthropic.com")
+) {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+}
+
+const DEFAULT_MODEL = "claude-sonnet-4-6";
 const MAX_HISTORY = 20;
 
 // Tipos mínimos (evitan depender de subpaths internos del SDK).
@@ -29,6 +37,10 @@ interface ChatRequest {
   sessionId?: string;
 }
 
+function getApiKey(): string | undefined {
+  return process.env.ANTHROPIC_AUTH_TOKEN ?? process.env.ANTHROPIC_API_KEY;
+}
+
 function logUsage(label: string, u: Usage): void {
   console.log(
     `[chat] ${label} usage in=${u.input_tokens} out=${u.output_tokens} ` +
@@ -44,15 +56,19 @@ export async function POST(req: Request): Promise<Response> {
     return NextResponse.json({ error: "Body inválido (se espera JSON)." }, { status: 400 });
   }
 
-  if (!process.env.AWS_ACCESS_KEY_ID && !process.env.AWS_PROFILE) {
+  const apiKey = getApiKey();
+  if (!apiKey) {
     return NextResponse.json(
-      { error: "Faltan credenciales de AWS Bedrock (AWS_ACCESS_KEY_ID, AWS_REGION)." },
+      { error: "Falta la API key del proxy (ANTHROPIC_AUTH_TOKEN)." },
       { status: 500 },
     );
   }
 
   const model = process.env.LLM_MODEL ?? DEFAULT_MODEL;
-  const client = new AnthropicBedrock({ awsRegion: process.env.AWS_REGION });
+  const client = new Anthropic({
+    apiKey,
+    baseURL: process.env.ANTHROPIC_BASE_URL, // proxy LiteLLM; si no está, API directa
+  });
 
   const system = buildSystem(body.balance ?? null, body.assumptions ?? []);
   const tools = agentTools();
@@ -67,7 +83,6 @@ export async function POST(req: Request): Promise<Response> {
   let toolCalls = 0;
 
   try {
-    // Loop de tool use con tope de presupuesto.
     for (let turn = 0; turn < MAX_TOOL_CALLS + 1; turn++) {
       const resp = await client.messages.create({
         model,
@@ -89,7 +104,6 @@ export async function POST(req: Request): Promise<Response> {
         return NextResponse.json({ reply: text, toolCalls: toolLog, stopped: false });
       }
 
-      // Ejecutar las tools pedidas.
       convo.push({ role: "assistant", content: resp.content });
       const results: unknown[] = [];
       let budgetHit = false;
@@ -135,7 +149,6 @@ export async function POST(req: Request): Promise<Response> {
       convo.push({ role: "user", content: results });
     }
 
-    // Si salimos del for sin respuesta final, también es tope de presupuesto.
     return NextResponse.json(
       {
         reply:
