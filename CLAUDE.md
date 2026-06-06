@@ -25,6 +25,16 @@ Simulador financiero IA para PyMEs argentinas: ingesta de balance (PDF) + chat c
 - Validar inputs/outputs de tools con zod.
 - Fórmulas financieras: seguir SPEC.md §5 al pie de la letra; los unit tests deben documentar el cálculo de referencia.
 
+## Reglas del LLM y presupuesto (USD 200 de créditos)
+- **Modelo configurable**: el modelo del ping-pong se lee de `LLM_MODEL` (default `claude-sonnet-4-6`). En desarrollo se puede usar `claude-haiku-4-5` sin tocar código.
+- **Prompt caching obligatorio** en `/api/chat`: marcar con `cache_control` el system prompt y el bloque del balance parseado (reduce ~90% el costo de input por turno).
+- **Tope de tool calls**: máximo **15 tool calls por turno** de usuario; si se supera, cortar el loop y devolver un mensaje de error amigable.
+- **max_tokens** razonable por llamada (ej. 2048) y **loggear el usage** (input/output tokens) de cada request en consola.
+- **Truncado de historial**: con los supuestos ya persistidos en `assumptions`, enviar a la API solo los **últimos 20 mensajes**. La memoria de largo plazo es la DB (balance + assumptions inyectados en el system prompt), no el contexto.
+
+## Deploy (gate de CI)
+- **Ningún deploy a prod sin `pnpm -r test` y `pnpm e2e` en verde.** El deploy de Vercel a producción solo ocurre tras CI completo verde (lint + build + vitest + Playwright). Los pushes a `main` con CI rojo no llegan a prod (GitHub Actions como gate + branch protection; Vercel deploya solo tras CI verde).
+
 ## Comandos
 ```bash
 pnpm install          # deps
@@ -35,4 +45,4 @@ pnpm e2e              # Playwright
 ```
 
 ## Variables de entorno
-Ver `.env.example`: `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+Ver `.env.example`: `ANTHROPIC_API_KEY`, `LLM_MODEL` (default `claude-sonnet-4-6`), `SUPABASE_URL`, `SUPABASE_ANON_KEY`.

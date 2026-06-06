@@ -70,8 +70,14 @@
 
 ### T-202 · Loop de chat con Claude + tools MCP
 **Qué:** `/api/chat`: loop de tool use con Claude API. Las tools del MCP server se exponen al modelo (importar las funciones del package directamente o vía cliente MCP). System prompt del consultor senior (spec §4.4): entrevista, cuestiona supuestos contra el balance cargado, registra supuestos acordados en `assumptions`, nunca calcula a mano.
+**Configuración y costos (spec §4.4):**
+- Modelo desde `LLM_MODEL` (default `claude-sonnet-4-6`).
+- **Prompt caching** con `cache_control` en el system prompt y el bloque del balance parseado.
+- **Tope de 15 tool calls por turno**: si se supera, cortar el loop y devolver un mensaje de error amigable.
+- `max_tokens` ~2048 por llamada y **log del usage** (input/output tokens) por request en consola.
+- **Truncado de historial** a los últimos 20 mensajes una vez que los supuestos están en `assumptions` (la DB es la memoria de largo plazo).
 **Archivos:** `apps/web/app/api/chat/route.ts`, `apps/web/lib/agent/system-prompt.ts`, `apps/web/lib/agent/tools.ts`.
-**Aceptación:** Conversación de prueba: proponer crecimiento 30% con histórico negativo → el modelo cuestiona el supuesto. Los cálculos del chat provienen de tool calls (verificable en logs).
+**Aceptación:** Conversación de prueba: proponer crecimiento 30% con histórico negativo → el modelo cuestiona el supuesto. Los cálculos del chat provienen de tool calls (verificable en logs). El modelo sale de `LLM_MODEL`; el system prompt y el balance van con `cache_control`; el loop corta a las 15 tool calls; se loggea el usage por request.
 
 ### T-203 · UI del chat (ping-pong)
 **Qué:** Componente de chat en `/simulacion`: streaming de respuestas, indicador de tool calls ("calculando WACC…"), historial persistido en `messages`.
@@ -94,16 +100,16 @@
 **Archivos:** `apps/web/e2e/*.spec.ts`, `playwright.config.ts`, mocks de la API de Anthropic.
 **Aceptación:** `pnpm e2e` en verde local y en CI.
 
-### T-302 · CI con GitHub Actions
-**Qué:** Workflow: lint + build + unit tests (vitest) + Playwright en cada PR.
-**Aceptación:** Pipeline verde en el repo.
+### T-302 · CI con GitHub Actions (gate de deploy)
+**Qué:** Workflow en cada PR y en push a `main`: **lint + build + unit tests (vitest) + Playwright**. Este pipeline es el **gate de producción**: el deploy a prod solo ocurre si CI está en verde.
+**Aceptación:** Pipeline verde en el repo. Un push con tests en rojo **bloquea** el deploy a prod (no se promueve a producción).
 
-### T-303 · Deploy en Vercel + Supabase producción
-**Qué:** Conectar repo a Vercel, configurar env vars, correr migración en Supabase cloud, verificar el flujo completo en la URL pública.
-**Aceptación:** Demo funcional en URL de Vercel con el balance de ejemplo.
+### T-303 · Deploy en Vercel + Supabase producción (solo tras CI verde)
+**Qué:** Conectar repo a Vercel, configurar env vars (incluida `LLM_MODEL`), correr migración en Supabase cloud, verificar el flujo completo en la URL pública. **El deploy a producción se dispara únicamente después de que el CI completo (lint + build + vitest + Playwright) pasó en verde** — vía GitHub Actions como gate + branch protection en `main`, con Vercel deployando a prod solo tras el CI verde. Regla: "ningún deploy a prod sin `pnpm -r test` y `pnpm e2e` en verde".
+**Aceptación:** Demo funcional en URL de Vercel con el balance de ejemplo; un commit con CI rojo no actualiza la URL de producción. Flujo documentado en README y CLAUDE.md.
 
 ### T-304 · README para entrega (GitHub)
-**Qué:** README.md con: problema (visibilidad financiera de la PyME argentina), solución (consultor IA + motor financiero), demo (GIF/screenshots + URL), arquitectura (diagrama), cómo correr local, cómo conectar el MCP server a Claude Desktop, stack y metodología spec→agent→resultado.
+**Qué:** README.md con: problema (visibilidad financiera de la PyME argentina), solución (consultor IA + motor financiero), demo (GIF/screenshots + URL), arquitectura (diagrama), cómo correr local, cómo conectar el MCP server a Claude Desktop, stack, metodología spec→agent→resultado y el **flujo de deploy con gate de CI** ("ningún deploy a prod sin `pnpm -r test` y `pnpm e2e` en verde").
 **Aceptación:** Una persona externa entiende el problema, la solución y puede correr el proyecto siguiendo solo el README.
 
 ---

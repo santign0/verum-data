@@ -101,9 +101,16 @@ assumptions    (id, session_id, key, value, source, created_at)  -- supuestos ac
 simulations    (id, session_id, inputs_json, cashflows_json, wacc, npv, irr, verdict, created_at)
 ```
 
-**4. LLM** — Claude API (Anthropic), modelo `claude-sonnet-4-6`. System prompt: consultor financiero senior que entrevista, cuestiona supuestos contra el balance y llama a las tools del MCP server. Nunca inventa números: todo cálculo pasa por las tools.
+**4. LLM** — Claude API (Anthropic). System prompt: consultor financiero senior que entrevista, cuestiona supuestos contra el balance y llama a las tools del MCP server. Nunca inventa números: todo cálculo pasa por las tools.
 
-**5. QA** — Playwright. Tests E2E del flujo completo con un balance de ejemplo y respuestas predefinidas.
+Configuración y control de costos (créditos limitados, USD 200):
+- **Modelo configurable** vía `LLM_MODEL` (default `claude-sonnet-4-6`; `claude-haiku-4-5` en desarrollo).
+- **Prompt caching**: `cache_control` sobre el system prompt y el bloque del balance parseado (~90% menos costo de input por turno).
+- **Tope de loop**: máximo **15 tool calls por turno**; si se supera, cortar y devolver error amigable.
+- **max_tokens** ~2048 por llamada; **loggear usage** (input/output tokens) de cada request.
+- **Truncado de historial**: una vez persistidos los supuestos en `assumptions`, enviar solo los **últimos 20 mensajes**. La DB (balance + assumptions en el system prompt) es la memoria de largo plazo.
+
+**5. QA y deploy** — Playwright para E2E del flujo completo (balance de ejemplo + respuestas predefinidas) y vitest para unit. **Gate de deploy**: producción (Vercel) solo se actualiza tras CI completo en verde — lint + build + unit (vitest) + E2E (Playwright). Ningún push a `main` con CI rojo llega a prod (GitHub Actions como gate + branch protection).
 
 ## 5. Metodología financiera (reglas del motor)
 
