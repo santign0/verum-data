@@ -10,6 +10,7 @@ export const comparableSchema = z.object({
   sector: z.string().min(1),
   price_usd: z.number().positive(),
   beta: z.number().positive(),
+  debt_to_equity: z.number().nonnegative().describe("D/E del comparable, para desapalancar beta"),
   sector_return: z.number(),
 });
 
@@ -20,6 +21,13 @@ export const marketDataSchema = z.object({
     t_bond_10y: z.number(),
     country_risk_bps: z.number().int().nonnegative(),
     market_premium: z.number(),
+    inflation_annual: z.number().describe("Inflación anual esperada (decimal)"),
+  }),
+  revenue_taxes: z.object({
+    iibb_rate: z.number().nonnegative().describe("Ingresos Brutos (decimal, ej. 0.0433)"),
+    municipal_rates: z
+      .record(z.string(), z.number().nonnegative())
+      .describe("Tasa municipal sobre ventas por municipio"),
   }),
   comparables: z.record(z.string(), comparableSchema).refine(
     (c) => Object.keys(c).length > 0,

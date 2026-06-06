@@ -2,20 +2,25 @@
 /**
  * CashFlow Pilot — MCP Server (motor financiero).
  *
- * Esqueleto inicial (T-001). El registro de las 6 tools financieras
- * (parse_balance, get_market_data, calc_wacc, project_cashflow, calc_npv,
- * calc_term_gap) se implementa en T-101 según SPEC.md §4.1.
+ * Expone las 6 tools financieras del SPEC §4.1 vía transporte stdio.
+ * Conectable a Claude Desktop / Claude Code, o consumido por la web app.
  */
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { createServer, SERVER_NAME, SERVER_VERSION } from "./server.js";
 
-export const SERVER_NAME = "cashflow-mcp";
-export const SERVER_VERSION = "0.1.0";
+export { createServer, SERVER_NAME, SERVER_VERSION } from "./server.js";
 
 async function main(): Promise<void> {
-  // El transporte stdio y el registro de tools llegan en T-101.
-  console.error(`${SERVER_NAME}@${SERVER_VERSION} — esqueleto listo (tools pendientes en T-101).`);
+  const server = createServer();
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error(`${SERVER_NAME}@${SERVER_VERSION} escuchando en stdio.`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Solo arranca el transporte cuando se ejecuta como binario (no al importarlo).
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

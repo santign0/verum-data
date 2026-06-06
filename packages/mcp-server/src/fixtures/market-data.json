@@ -4,7 +4,16 @@
   "macro": {
     "t_bond_10y": 0.043,
     "country_risk_bps": 650,
-    "market_premium": 0.055
+    "market_premium": 0.055,
+    "inflation_annual": 0.2
+  },
+  "revenue_taxes": {
+    "iibb_rate": 0.0433,
+    "municipal_rates": {
+      "CABA": 0.006,
+      "Mar del Plata": 0.012,
+      "Córdoba": 0.01
+    }
   },
   "comparables": {
     "YETI": {
@@ -12,6 +21,7 @@
       "sector": "consumo durable",
       "price_usd": 38.5,
       "beta": 1.2,
+      "debt_to_equity": 0.08,
       "sector_return": 0.09
     },
     "STANLEY": {
@@ -19,6 +29,7 @@
       "sector": "consumo durable",
       "price_usd": 42.1,
       "beta": 1.1,
+      "debt_to_equity": 0.15,
       "sector_return": 0.09
     }
   }

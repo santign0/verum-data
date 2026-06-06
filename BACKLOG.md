@@ -41,20 +41,24 @@
 **Aceptación:** Unit test: `get_market_data({ticker:"YETI"})` devuelve beta 1.2 y todos los campos del spec.
 
 ### T-104 · Tool `calc_wacc`
-**Qué:** Implementa WACC según spec §5.1 (CAPM + riesgo país; Kd del balance; tax shield).
-**Aceptación:** Unit tests con caso de referencia calculado a mano (documentado en el test). Devuelve desglose por componente, no solo el número final.
+**Qué:** Implementa WACC según spec §5.1: **beta desapalancado del comparable y reapalancado con la estructura de capital de la PyME** (Hamada), CAPM + riesgo país, Kd del balance con tax shield, y **ajuste por inflación (Fisher)** a pesos nominales. No usar el beta del comparable directo.
+**Aceptación:** Unit tests con caso de referencia calculado a mano (documentado en el test, incluyendo βu, βL_pyme y el ajuste por inflación). Devuelve desglose por componente, no solo el número final.
 
 ### T-105 · Tool `project_cashflow`
-**Qué:** Proyección de flujos años 0–5 desde supuestos (inversión inicial, ventas base, crecimiento %, costos fijos/variables, plazos de cobro/pago, impuestos).
-**Aceptación:** Unit tests: caso base documentado; los flujos reflejan el descalce de plazos (capital de trabajo); año 0 = −inversión.
+**Qué:** Proyección de flujos años 0–5 (nominales) desde supuestos: inversión inicial, ventas base, crecimiento %, costos fijos/variables, plazos de cobro/pago (90–110d). **Impuestos explícitos sobre ventas: Ingresos Brutos 4,33% + tasa municipal** (según municipio, mock en fixtures). **Amortización derivada del valor y vida útil de los activos** del balance (no supuesto del usuario). Impuesto a las ganancias sobre EBIT positivo.
+**Aceptación:** Unit tests: caso base documentado; los flujos reflejan el descalce de plazos (capital de trabajo) y los impuestos sobre ventas; amortización = valor_activos/vida_útil; año 0 = −inversión.
 
 ### T-106 · Tool `calc_npv`
-**Qué:** VPN = Σ FCFₜ/(1+WACC)ᵗ − I₀. Devuelve VPN, TIR, veredicto `"verde"|"rojo"` y explicación en lenguaje de dueño de PyME.
-**Aceptación:** Unit tests contra valores verificados con fórmulas financieras estándar (comparar con cálculo numpy/Excel documentado).
+**Qué:** VPN = Σ FCFₜ/(1+WACC)ᵗ. Devuelve VPN, TIR, veredicto de **tres niveles** `"verde"|"amarillo"|"rojo"` (§5.4, banda del amarillo `|VPN| < 5%·I₀`) y explicación en lenguaje de dueño de PyME con el mensaje de la guía para cada nivel.
+**Aceptación:** Unit tests contra valores verificados con fórmulas financieras estándar (numpy/Excel documentado), incluyendo un caso de cada veredicto (verde/amarillo/rojo) y la frontera de la banda.
 
 ### T-107 · Tool `calc_term_gap`
 **Qué:** Valor presente real de una venta cobrada a N días vs. pago a proveedores a M días, con tasa anual dada. Reproduce el ejemplo del spec: $100 a 110 días con tasa alta ≈ $84.
 **Aceptación:** Unit test con el ejemplo del spec; devuelve pérdida absoluta y % por descalce.
+
+### T-108 · Tool `calc_apv`
+**Qué:** APV (Adjusted Present Value) según spec §5.2, para nuevas unidades de negocio con deuda significativa donde el apalancamiento NO es estable: `APV = VPN(flujos, Ku) + VP(escudo fiscal)`. Ku = costo de capital sin apalancar (beta desapalancado) ajustado por inflación; escudo fiscal `t·interés_t` descontado a Kd. Devuelve veredicto de tres niveles (§5.4) y desglose (base sin deuda + valor del escudo).
+**Aceptación:** Unit tests con caso de referencia a mano (VPN sin deuda + VP del escudo); valida que con deuda 0 APV = VPN sin apalancar. Documentar cuándo la IA elige APV vs. WACC.
 
 ---
 
@@ -66,8 +70,14 @@
 
 ### T-202 · Loop de chat con Claude + tools MCP
 **Qué:** `/api/chat`: loop de tool use con Claude API. Las tools del MCP server se exponen al modelo (importar las funciones del package directamente o vía cliente MCP). System prompt del consultor senior (spec §4.4): entrevista, cuestiona supuestos contra el balance cargado, registra supuestos acordados en `assumptions`, nunca calcula a mano.
+**Configuración y costos (spec §4.4):**
+- Modelo desde `LLM_MODEL` (default `claude-sonnet-4-6`).
+- **Prompt caching** con `cache_control` en el system prompt y el bloque del balance parseado.
+- **Tope de 15 tool calls por turno**: si se supera, cortar el loop y devolver un mensaje de error amigable.
+- `max_tokens` ~2048 por llamada y **log del usage** (input/output tokens) por request en consola.
+- **Truncado de historial** a los últimos 20 mensajes una vez que los supuestos están en `assumptions` (la DB es la memoria de largo plazo).
 **Archivos:** `apps/web/app/api/chat/route.ts`, `apps/web/lib/agent/system-prompt.ts`, `apps/web/lib/agent/tools.ts`.
-**Aceptación:** Conversación de prueba: proponer crecimiento 30% con histórico negativo → el modelo cuestiona el supuesto. Los cálculos del chat provienen de tool calls (verificable en logs).
+**Aceptación:** Conversación de prueba: proponer crecimiento 30% con histórico negativo → el modelo cuestiona el supuesto. Los cálculos del chat provienen de tool calls (verificable en logs). El modelo sale de `LLM_MODEL`; el system prompt y el balance van con `cache_control`; el loop corta a las 15 tool calls; se loggea el usage por request.
 
 ### T-203 · UI del chat (ping-pong)
 **Qué:** Componente de chat en `/simulacion`: streaming de respuestas, indicador de tool calls ("calculando WACC…"), historial persistido en `messages`.
@@ -90,16 +100,16 @@
 **Archivos:** `apps/web/e2e/*.spec.ts`, `playwright.config.ts`, mocks de la API de Anthropic.
 **Aceptación:** `pnpm e2e` en verde local y en CI.
 
-### T-302 · CI con GitHub Actions
-**Qué:** Workflow: lint + build + unit tests (vitest) + Playwright en cada PR.
-**Aceptación:** Pipeline verde en el repo.
+### T-302 · CI con GitHub Actions (gate de deploy)
+**Qué:** Workflow en cada PR y en push a `main`: **lint + build + unit tests (vitest) + Playwright**. Este pipeline es el **gate de producción**: el deploy a prod solo ocurre si CI está en verde.
+**Aceptación:** Pipeline verde en el repo. Un push con tests en rojo **bloquea** el deploy a prod (no se promueve a producción).
 
-### T-303 · Deploy en Vercel + Supabase producción
-**Qué:** Conectar repo a Vercel, configurar env vars, correr migración en Supabase cloud, verificar el flujo completo en la URL pública.
-**Aceptación:** Demo funcional en URL de Vercel con el balance de ejemplo.
+### T-303 · Deploy en Vercel + Supabase producción (solo tras CI verde)
+**Qué:** Conectar repo a Vercel, configurar env vars (incluida `LLM_MODEL`), correr migración en Supabase cloud, verificar el flujo completo en la URL pública. **El deploy a producción se dispara únicamente después de que el CI completo (lint + build + vitest + Playwright) pasó en verde** — vía GitHub Actions como gate + branch protection en `main`, con Vercel deployando a prod solo tras el CI verde. Regla: "ningún deploy a prod sin `pnpm -r test` y `pnpm e2e` en verde".
+**Aceptación:** Demo funcional en URL de Vercel con el balance de ejemplo; un commit con CI rojo no actualiza la URL de producción. Flujo documentado en README y CLAUDE.md.
 
 ### T-304 · README para entrega (GitHub)
-**Qué:** README.md con: problema (visibilidad financiera de la PyME argentina), solución (consultor IA + motor financiero), demo (GIF/screenshots + URL), arquitectura (diagrama), cómo correr local, cómo conectar el MCP server a Claude Desktop, stack y metodología spec→agent→resultado.
+**Qué:** README.md con: problema (visibilidad financiera de la PyME argentina), solución (consultor IA + motor financiero), demo (GIF/screenshots + URL), arquitectura (diagrama), cómo correr local, cómo conectar el MCP server a Claude Desktop, stack, metodología spec→agent→resultado y el **flujo de deploy con gate de CI** ("ningún deploy a prod sin `pnpm -r test` y `pnpm e2e` en verde").
 **Aceptación:** Una persona externa entiende el problema, la solución y puede correr el proyecto siguiendo solo el README.
 
 ---
@@ -110,8 +120,8 @@
 T-001 → todo lo demás
 T-002 → T-201, T-202, T-204
 T-003 → T-102, T-103, T-201, T-301
-T-101 → T-102…T-107
-T-102…T-107 → T-202
+T-101 → T-102…T-108
+T-102…T-108 → T-202
 T-202 → T-203 → T-204 → T-205
 T-205 → T-301 → T-302 → T-303 → T-304
 ```

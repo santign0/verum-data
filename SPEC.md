@@ -76,12 +76,13 @@ Expone las tools financieras. Doble uso:
 Tools:
 | Tool | Input | Output |
 |------|-------|--------|
-| `parse_balance` | texto extraído del PDF | JSON estructurado: activos, pasivos, patrimonio, ventas, costos, amortizaciones |
-| `calc_wacc` | deuda, equity, costo de deuda del balance, mocks (risk-free, riesgo país, market premium) | WACC % con desglose de componentes |
-| `project_cashflow` | supuestos (ventas, costos, plazos de cobro/pago, inversión inicial, crecimiento) | flujos años 0–5 |
-| `calc_npv` | flujos + tasa de descuento | VPN + veredicto (verde/rojo) + TIR |
+| `parse_balance` | texto extraído del PDF | JSON estructurado: activos, pasivos, patrimonio, ventas, costos, amortizaciones, vida útil de activos |
+| `calc_wacc` | deuda, equity y Kd del balance; mocks (risk-free, riesgo país, market premium, **D/E del comparable, inflación**) | WACC con desglose: **beta desapalancado y reapalancado** (§5.1), Ke, ajuste por inflación |
+| `calc_apv` | flujos sin apalancar, Ku, intereses por período, Kd, tasa impositiva | APV = VPN sin deuda + VP del escudo fiscal (§5.2), para nuevas unidades con deuda significativa |
+| `project_cashflow` | supuestos (ventas, costos, plazos de cobro/pago 90–110d, inversión, crecimiento, **valor y vida útil de activos**, **municipio**) | flujos años 0–5 con **IIBB 4,33% + tasa municipal** y amortización por vida útil |
+| `calc_npv` | flujos + tasa de descuento + inversión inicial | VPN + TIR + veredicto **tres niveles** (verde/amarillo/rojo, §5.4) |
 | `calc_term_gap` | precio, días de cobro, días de pago, tasa | valor presente real de la venta (ej. $100 a 110 días ≈ $84) y costo del descalce |
-| `get_market_data` | ticker comparable (ej. YETI) | datos **mockeados** realistas: cotización, beta, retorno sectorial, riesgo país, T-bond rate |
+| `get_market_data` | ticker comparable (ej. YETI) | datos **mockeados**: cotización, beta, **D/E**, retorno sectorial, riesgo país, T-bond, **inflación**, **IIBB y tasas municipales** |
 
 **2. Web App (`apps/web`)** — Next.js 14+ (App Router), deploy en Vercel.
 - `/` → landing mínima + CTA "Iniciar simulación".
@@ -100,25 +101,74 @@ assumptions    (id, session_id, key, value, source, created_at)  -- supuestos ac
 simulations    (id, session_id, inputs_json, cashflows_json, wacc, npv, irr, verdict, created_at)
 ```
 
-**4. LLM** — Claude API (Anthropic), modelo `claude-sonnet-4-6`. System prompt: consultor financiero senior que entrevista, cuestiona supuestos contra el balance y llama a las tools del MCP server. Nunca inventa números: todo cálculo pasa por las tools.
+**4. LLM** — Claude API (Anthropic). System prompt: consultor financiero senior que entrevista, cuestiona supuestos contra el balance y llama a las tools del MCP server. Nunca inventa números: todo cálculo pasa por las tools.
 
-**5. QA** — Playwright. Tests E2E del flujo completo con un balance de ejemplo y respuestas predefinidas.
+Configuración y control de costos (créditos limitados, USD 200):
+- **Modelo configurable** vía `LLM_MODEL` (default `claude-sonnet-4-6`; `claude-haiku-4-5` en desarrollo).
+- **Prompt caching**: `cache_control` sobre el system prompt y el bloque del balance parseado (~90% menos costo de input por turno).
+- **Tope de loop**: máximo **15 tool calls por turno**; si se supera, cortar y devolver error amigable.
+- **max_tokens** ~2048 por llamada; **loggear usage** (input/output tokens) de cada request.
+- **Truncado de historial**: una vez persistidos los supuestos en `assumptions`, enviar solo los **últimos 20 mensajes**. La DB (balance + assumptions en el system prompt) es la memoria de largo plazo.
+
+**5. QA y deploy** — Playwright para E2E del flujo completo (balance de ejemplo + respuestas predefinidas) y vitest para unit. **Gate de deploy**: producción (Vercel) solo se actualiza tras CI completo en verde — lint + build + unit (vitest) + E2E (Playwright). Ningún push a `main` con CI rojo llega a prod (GitHub Actions como gate + branch protection).
 
 ## 5. Metodología financiera (reglas del motor)
 
-1. **WACC** = E/(D+E)·Ke + D/(D+E)·Kd·(1−t)
-   - Ke = risk-free (T-bond mock: 4.3%) + beta comparable (mock YETI: 1.2) × market premium (mock: 5.5%) + riesgo país (mock: 650 bps)
-   - Kd = costo de deuda extraído del balance.
-2. **Proyección de flujos**: 5 años. Crecimiento propuesto por el usuario, validado contra histórico del balance.
-3. **VPN** = Σ FCFₜ/(1+WACC)ᵗ − Inversión₀. Verde si > 0, rojo si ≤ 0.
-4. **Descalce de plazos**: VP de cada cobro = monto/(1+tasa_diaria)^días. Reportar pérdida por descalce vs. cobro contado.
-5. **Validación de coherencia**: si el crecimiento propuesto supera ±X% el histórico, la IA debe cuestionarlo antes de aceptar el supuesto.
+> Fuente metodológica: `Guía Técnica: Modelado de Flujos Financieros y Evaluación de Rentabilidad para PyMEs.pdf`. Todos los flujos y tasas se modelan en **términos nominales en pesos** (la realidad argentina exige incorporar inflación explícitamente).
+
+### 5.1 WACC (estructura de capital estable)
+
+`WACC_usd = E/(D+E)·Ke + D/(D+E)·Kd·(1−t)`
+
+- **Beta desapalancado y reapalancado** (no se usa el beta del comparable directo):
+  - `βu = βL_comp / (1 + (1−t)·(D/E)_comp)` — quita el efecto de la deuda del comparable global (YETI).
+  - `βL_pyme = βu · (1 + (1−t)·(D/E)_pyme)` — reapalanca con la estructura de capital de la PyME (D/E del balance).
+  - Por simplicidad del MVP se usa la tasa impositiva local `t` en ambos pasos (aproximación documentada).
+- **Ke (CAPM + riesgo país)** = `risk_free` (T-bond US mock 4.3%) + `βL_pyme · market_premium` (mock 5.5%) + `riesgo país` (mock 650 bps).
+- **Kd** = costo de deuda del balance; con escudo fiscal `Kd·(1−t)`.
+- **Ajuste por inflación (mandatorio, Fisher)**: la tasa anterior está en términos USD; se lleva a pesos nominales:
+  `WACC = (1 + WACC_usd)·(1 + inflación) − 1` (inflación mock anual). Sin este ajuste el modelo no refleja la realidad argentina.
+
+### 5.2 APV (Adjusted Present Value) — nuevas unidades de negocio
+
+Cuando el proyecto es una **nueva unidad de negocio** financiada con deuda significativa (el apalancamiento cambia drásticamente y no es estable), se usa APV en vez de WACC:
+
+`APV = VPN(flujos, Ku) + VP(escudo fiscal de la deuda)`
+
+- `Ku` = costo del capital **sin apalancar** = `risk_free + βu · market_premium + riesgo país`, ajustado por inflación (Fisher).
+- Escudo fiscal por período: `tax_shield_t = t · interés_t`; se descuenta a `Kd`: `VP = Σ tax_shield_t/(1+Kd)ᵗ`.
+- La IA decide WACC vs. APV según si la estructura de deuda es estable (WACC) o cambia drásticamente por el financiamiento del proyecto (APV), y se lo explica al usuario.
+
+### 5.3 Proyección de flujos (5 años, nominales)
+
+- **Ingresos**: proyectados con el desfasaje financiero real — cobranzas entre **90 y 110 días** después de la venta (capital de trabajo).
+- **Tasas e impuestos explícitos** (no un % genérico): **Ingresos Brutos 4,33%** + **tasa municipal** específica (CABA, Mar del Plata, Córdoba — mock en fixtures), ambas sobre ventas. Su omisión "se come" el crédito fiscal de IVA.
+- **Amortizaciones**: derivadas del **valor y vida útil de los activos** del balance (`amortización = valor_activos / vida_útil`), no de un supuesto del usuario.
+- **Impuesto a las ganancias** sobre EBIT positivo (sin escudo en pérdida).
+- `FCF = NOPAT + amortización − ΔCapital de trabajo`; año 0 = −inversión.
+
+### 5.4 VPN — veredicto de tres niveles
+
+`VPN = Σ FCFₜ/(1+tasa)ᵗ` (la tasa es WACC o, en APV, el resultado ajustado). Banda del amarillo: `|VPN| < 5% · Inversión₀`.
+
+- 🟢 **Verde** (`VPN > banda`): rentable, el retorno supera el costo de oportunidad. Ideal para expandir/mantener.
+- 🟡 **Amarillo** (`|VPN| ≤ banda`): punto de equilibrio. Solo cubre el costo del capital; requiere optimización de costos **urgente** para no caer en rojo.
+- 🔴 **Rojo** (`VPN < −banda`): destrucción de valor. "Puede no cerrar mañana, pero en un año el cierre es inevitable."
+
+### 5.5 Descalce de plazos
+
+VP de cada cobro = `monto/(1+tasa_diaria)^días`. Reportar la pérdida por descalce vs. cobro contado.
+
+### 5.6 Validación de coherencia
+
+Si el crecimiento propuesto supera el histórico del balance, la IA debe cuestionarlo (ping-pong) antes de aceptar el supuesto.
 
 ## 6. Datos mockeados (fixtures)
 
 Archivo `packages/mcp-server/src/fixtures/market-data.json` con valores realistas y fecha de referencia:
-- T-bond 10Y: 4.3% · Riesgo país AR: 650 bps · Market premium: 5.5%
-- Comparables: YETI (beta 1.2), STANLEY, sector consumo durable.
+- T-bond 10Y: 4.3% · Riesgo país AR: 650 bps · Market premium: 5.5% · **Inflación anual: 20%**
+- Comparables: YETI (beta 1.2, **D/E 0.08**), STANLEY (beta 1.1, **D/E 0.15**), sector consumo durable.
+- **Impuestos sobre ventas**: Ingresos Brutos 4,33% + tasas municipales mock por municipio: CABA, Mar del Plata, Córdoba.
 - Balance de ejemplo: `fixtures/balance-ejemplo.pdf` (PyME tipo "Lumilagro": termos, ventas ~$X, cobro 90 días, pago 30 días).
 
 ## 7. Criterios de éxito de la demo
