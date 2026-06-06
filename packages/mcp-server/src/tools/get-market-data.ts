@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { ToolDef } from "./types.js";
+import { marketDataSchema, type MarketData } from "../fixtures/market-data.schema.js";
 
 /**
  * get_market_data — datos de mercado MOCKEADOS desde market-data.json.
@@ -28,8 +30,38 @@ export const outputShape = {
 export const outputSchema = z.object(outputShape);
 export type GetMarketDataOutput = z.infer<typeof outputSchema>;
 
-export function run(_input: GetMarketDataInput): GetMarketDataOutput {
-  throw new Error("get_market_data: no implementado todavía (ver T-103)");
+let cache: MarketData | null = null;
+
+/** Carga y valida market-data.json (cacheado). El build copia el JSON a dist/fixtures. */
+export function loadMarketData(): MarketData {
+  if (cache) return cache;
+  const url = new URL("../fixtures/market-data.json", import.meta.url);
+  const raw = JSON.parse(readFileSync(url, "utf-8"));
+  cache = marketDataSchema.parse(raw);
+  return cache;
+}
+
+export function run(input: GetMarketDataInput): GetMarketDataOutput {
+  const data = loadMarketData();
+  const key = input.ticker.trim().toUpperCase();
+  const comparable = data.comparables[key];
+  if (!comparable) {
+    const disponibles = Object.keys(data.comparables).join(", ");
+    throw new Error(`Comparable '${input.ticker}' no encontrado. Disponibles: ${disponibles}`);
+  }
+  return outputSchema.parse({
+    ticker: key,
+    name: comparable.name,
+    sector: comparable.sector,
+    price_usd: comparable.price_usd,
+    beta: comparable.beta,
+    sector_return: comparable.sector_return,
+    t_bond_10y: data.macro.t_bond_10y,
+    country_risk_bps: data.macro.country_risk_bps,
+    market_premium: data.macro.market_premium,
+    as_of: data.as_of,
+    source: "mock",
+  });
 }
 
 export const def: ToolDef = {
