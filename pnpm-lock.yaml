@@ -35,12 +35,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@cashflow/mcp-server':
+        specifier: workspace:*
+        version: link:../../packages/mcp-server
       '@supabase/supabase-js':
         specifier: ^2.45.4
         version: 2.107.0
       next:
         specifier: 14.2.35
         version: 14.2.35(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      pdf-parse:
+        specifier: ^1.1.1
+        version: 1.1.4
       react:
         specifier: ^18
         version: 18.3.1
@@ -51,6 +57,9 @@ importers:
       '@types/node':
         specifier: ^20
         version: 20.19.42
+      '@types/pdf-parse':
+        specifier: ^1.1.4
+        version: 1.1.5
       '@types/react':
         specifier: ^18
         version: 18.3.31
