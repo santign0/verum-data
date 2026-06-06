@@ -13,7 +13,7 @@ Simulador financiero IA para PyMEs argentinas: ingesta de balance (PDF) + chat c
 ## Stack
 - Monorepo pnpm: `apps/web` (Next.js App Router + TypeScript + Tailwind) y `packages/mcp-server` (TypeScript, `@modelcontextprotocol/sdk`).
 - DB: Supabase (PostgreSQL). Migraciones en `supabase/migrations/`.
-- LLM: Claude API (`claude-sonnet-4-6`) con tool use.
+- LLM: Claude vía **AWS Bedrock** (`@anthropic-ai/bedrock-sdk`) con tool use.
 - Tests: vitest (unit), Playwright (E2E). QA es obligatorio: ninguna tarea se cierra con tests en rojo.
 - Deploy: Vercel.
 
@@ -25,8 +25,9 @@ Simulador financiero IA para PyMEs argentinas: ingesta de balance (PDF) + chat c
 - Validar inputs/outputs de tools con zod.
 - Fórmulas financieras: seguir SPEC.md §5 al pie de la letra; los unit tests deben documentar el cálculo de referencia.
 
-## Reglas del LLM y presupuesto (USD 200 de créditos)
-- **Modelo configurable**: el modelo del ping-pong se lee de `LLM_MODEL` (default `claude-sonnet-4-6`). En desarrollo se puede usar `claude-haiku-4-5` sin tocar código.
+## Reglas del LLM y presupuesto (~USD 195 de créditos en AWS Bedrock)
+- **Proveedor: AWS Bedrock** (`@anthropic-ai/bedrock-sdk`), no la API directa de Anthropic. Credenciales AWS por env.
+- **Modelo configurable**: el modelo del ping-pong se lee de `LLM_MODEL` = model ID de Bedrock (default Sonnet). En desarrollo se puede usar un Haiku sin tocar código.
 - **Prompt caching obligatorio** en `/api/chat`: marcar con `cache_control` el system prompt y el bloque del balance parseado (reduce ~90% el costo de input por turno).
 - **Tope de tool calls**: máximo **15 tool calls por turno** de usuario; si se supera, cortar el loop y devolver un mensaje de error amigable.
 - **max_tokens** razonable por llamada (ej. 2048) y **loggear el usage** (input/output tokens) de cada request en consola.
@@ -45,4 +46,4 @@ pnpm e2e              # Playwright
 ```
 
 ## Variables de entorno
-Ver `.env.example`: `ANTHROPIC_API_KEY`, `LLM_MODEL` (default `claude-sonnet-4-6`), `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+Ver `.env.example`: `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (+ `AWS_SESSION_TOKEN` opcional), `LLM_MODEL` (model ID de Bedrock), `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
