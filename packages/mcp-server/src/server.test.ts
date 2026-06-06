@@ -8,6 +8,7 @@ const EXPECTED = [
   "parse_balance",
   "get_market_data",
   "calc_wacc",
+  "calc_apv",
   "project_cashflow",
   "calc_npv",
   "calc_term_gap",
@@ -22,11 +23,11 @@ async function connect() {
 }
 
 describe("MCP server (T-101)", () => {
-  it("registra exactamente las 6 tools del spec", () => {
+  it("registra exactamente las 7 tools del spec", () => {
     expect(toolDefs.map((t) => t.name).sort()).toEqual([...EXPECTED].sort());
   });
 
-  it("lista las 6 tools vía el protocolo MCP con su input schema", async () => {
+  it("lista las 7 tools vía el protocolo MCP con su input schema", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
 
