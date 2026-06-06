@@ -91,6 +91,12 @@
 **Qué:** Landing `/` con problema/solución (1 pantalla, español, tono dueño de PyME) y CTA → `/simulacion`. Pulir navegación del flujo: upload → chat → dashboard.
 **Aceptación:** Un usuario nuevo completa el flujo entero sin instrucciones externas.
 
+### T-206 · Export de la planilla de valuación (Excel)
+**Qué:** Generar en cualquier momento un `.xlsx` (la "Planilla de Valuación") con los **resultados que calcula el motor** — sin fórmulas embebidas, para robustez. Orquestador `runValuation` (mcp-server) compone las tools (mercado → WACC → flujos → VPN → descalce); `/api/export` arma el workbook (Resumen, WACC, Flujos 0–N, Descalce, Supuestos) con `exceljs`. Los supuestos vienen del balance + lo acordado en el **ping-pong** (no de un formulario manual).
+**Archivos:** `packages/mcp-server/src/valuation.ts`, `apps/web/src/app/api/export/route.ts`, `apps/web/src/lib/valuation-inputs.ts`, `apps/web/src/components/ExportButton.tsx`.
+**Aceptación:** Subir un balance real → botón "Exportar planilla" descarga un `.xlsx` con los valores del motor (VAN, TIR, WACC, flujos por año, descalce). Verificado con el balance de Havanna.
+**Pendiente:** conectar los supuestos acordados en el chat (T-202) al export (hoy usa balance + defaults).
+
 ---
 
 ## Fase 3 — QA y Deploy

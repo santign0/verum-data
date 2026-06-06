@@ -9,6 +9,7 @@ const nextConfig = {
       "@cashflow/mcp-server",
       "@anthropic-ai/bedrock-sdk",
       "@anthropic-ai/sdk",
+      "exceljs",
     ],
   },
 };
