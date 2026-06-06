@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["scripts/**/*.ts", "apps/web/lib/database.types.ts"]
+  "include": ["scripts/**/*.ts", "apps/web/src/lib/database.types.ts"]
 }

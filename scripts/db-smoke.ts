@@ -9,7 +9,7 @@
  */
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../apps/web/lib/database.types";
+import type { Database } from "../apps/web/src/lib/database.types";
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_ANON_KEY;

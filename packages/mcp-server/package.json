@@ -8,6 +8,15 @@
   "bin": {
     "cashflow-mcp": "dist/index.js"
   },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./tools": { "types": "./dist/tools/index.d.ts", "import": "./dist/tools/index.js" },
+    "./tools/parse-balance": {
+      "types": "./dist/tools/parse-balance.d.ts",
+      "import": "./dist/tools/parse-balance.js"
+    },
+    "./finance": { "types": "./dist/finance.d.ts", "import": "./dist/finance.js" }
+  },
   "scripts": {
     "build": "tsc && node scripts/copy-fixtures.mjs",
     "dev": "tsc --watch",
