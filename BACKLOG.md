@@ -96,9 +96,10 @@
 ## Fase 3 — QA y Deploy
 
 ### T-301 · Tests E2E con Playwright
-**Qué:** Suite Playwright del flujo crítico: (1) upload del balance-ejemplo y verificación de partidas; (2) conversación scripted (mockear respuesta de Claude API con fixture) hasta el veredicto; (3) dashboard renderiza VPN, flujos y descalce.
-**Archivos:** `apps/web/e2e/*.spec.ts`, `playwright.config.ts`, mocks de la API de Anthropic.
+**Qué:** Suite Playwright del flujo crítico: (1) upload del balance-ejemplo y verificación de partidas; (2) conversación scripted (mockear respuesta de Claude con fixture) hasta el veredicto; (3) dashboard renderiza VPN, flujos y descalce.
+**Archivos:** `apps/web/e2e/*.spec.ts`, `playwright.config.ts`, mocks de Bedrock.
 **Aceptación:** `pnpm e2e` en verde local y en CI.
+**Estado:** (1) smoke implementado y verde (`e2e/smoke.spec.ts`: landing → upload → partidas). (2) y (3) pendientes — dependen de T-202 verificado y T-204 (dashboard).
 
 ### T-302 · CI con GitHub Actions (gate de deploy)
 **Qué:** Workflow en cada PR y en push a `main`: **lint + build + unit tests (vitest) + Playwright**. Este pipeline es el **gate de producción**: el deploy a prod solo ocurre si CI está en verde.

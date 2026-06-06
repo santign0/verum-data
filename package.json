@@ -12,7 +12,7 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
-    "e2e": "pnpm --filter @cashflow/web e2e",
+    "e2e": "pnpm --filter @cashflow/mcp-server build && pnpm --filter @cashflow/web e2e",
     "db:smoke": "tsx scripts/db-smoke.ts",
     "gen:balance-pdf": "tsx scripts/gen-balance-pdf.ts",
     "typecheck": "tsc -p tsconfig.scripts.json --noEmit"

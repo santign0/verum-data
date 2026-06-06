@@ -1,0 +1,45 @@
+name: CI
+
+# Gate de deploy: el deploy a producción solo debe ocurrir si este pipeline
+# está en verde (lint + build + unit + E2E). Ver SPEC §4.5 / CLAUDE.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm -r build
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests (vitest)
+        run: pnpm -r test
+
+      - name: Install Playwright browser
+        run: pnpm --filter @cashflow/web exec playwright install --with-deps chromium
+
+      - name: E2E (Playwright)
+        run: pnpm e2e
