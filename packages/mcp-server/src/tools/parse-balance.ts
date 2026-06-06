@@ -269,6 +269,22 @@ export function run(input: ParseBalanceInput): ParseBalanceOutput {
     }
   }
 
+  // Derivación: tasa de impuesto efectiva = (result. antes de imp. − result. neto) / antes de imp.
+  // En estados NIIF la tasa no figura explícita, pero se puede inferir del ER.
+  if (out.tax_rate === null) {
+    const pretax = findMoney(text, [/Resultado antes del impuesto/i], false);
+    const net = out.net_income as number | null;
+    if (pretax !== null && net !== null && pretax > 0 && pretax > net) {
+      const rate = (pretax - net) / pretax;
+      if (rate > 0 && rate < 0.7) {
+        out.tax_rate = rate;
+        confidence.tax_rate = 0.7; // derivado, menor confianza
+        const i = missing.indexOf("tax_rate");
+        if (i >= 0) missing.splice(i, 1);
+      }
+    }
+  }
+
   out.confidence = confidence;
   out.missing_fields = missing;
   return outputSchema.parse(out);
