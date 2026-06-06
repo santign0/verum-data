@@ -107,3 +107,73 @@ describe("parse_balance (T-102)", () => {
     expect(partial.confidence.equity).toBeUndefined();
   });
 });
+
+/**
+ * Formato de estados financieros reales (NIIF), como los de Havanna:
+ * etiqueta + nº de nota + dos columnas (toma la primera, año más reciente),
+ * separador de miles es-AR y negativos entre paréntesis.
+ */
+const NIIF_TEXT = [
+  "Estado Consolidado de Situación Financiera",
+  "Al 31 de diciembre de 2025 y 2024",
+  " 31.12.2025 31.12.2024",
+  "ACTIVO",
+  "Total del Activo no corriente88.454.041.417          85.687.228.983",
+  "Total del Activo corriente49.121.195.122          47.786.949.508",
+  "Total del Activo137.575.236.539        133.474.178.491",
+  "Total del Pasivo no corriente44.523.641.637          19.498.000.000",
+  "Total del Pasivo corriente",
+  "29.482.710.714",
+  "Total del Pasivo74.006.352.351",
+  "Total del Patrimonio63.568.884.188",
+  "Estado Consolidado de Resultados",
+  " Ingresos por ventas ",
+  "7",
+  "     157.888.483.622 ",
+  "     155.123.066.526 ",
+  " Costo de ventas ",
+  "10",
+  "     (77.959.284.488)",
+  " Ganancia operativa ",
+  "27.746.275.711",
+  " Costos financieros ",
+  "9",
+  "     (17.866.594.346)",
+  " Resultado del ejercicio ",
+  "11.895.604.311",
+].join("\n");
+
+describe("parse_balance — formato NIIF real (T-201/Havanna)", () => {
+  const r = run({ text: NIIF_TEXT });
+
+  it("toma la primera columna (ejercicio más reciente) de la situación financiera", () => {
+    expect(r.assets_total).toBe(137_575_236_539);
+    expect(r.assets_current).toBe(49_121_195_122);
+    expect(r.assets_non_current).toBe(88_454_041_417);
+    expect(r.liabilities_total).toBe(74_006_352_351);
+    expect(r.liabilities_current).toBe(29_482_710_714);
+    expect(r.liabilities_non_current).toBe(44_523_641_637);
+    expect(r.equity).toBe(63_568_884_188);
+  });
+
+  it("respeta la ecuación contable", () => {
+    expect(r.assets_total).toBe((r.liabilities_total ?? 0) + (r.equity ?? 0));
+  });
+
+  it("extrae el estado de resultados con negativos entre paréntesis", () => {
+    expect(r.sales).toBe(157_888_483_622);
+    expect(r.cogs).toBe(77_959_284_488); // (77.959.284.488) → magnitud
+    expect(r.ebit).toBe(27_746_275_711);
+    expect(r.interest).toBe(17_866_594_346);
+    expect(r.net_income).toBe(11_895_604_311);
+  });
+
+  it("detecta el año fiscal más reciente, no el comparativo", () => {
+    expect(r.fiscal_year).toBe(2025);
+  });
+
+  it("no confunde el nº de nota con un monto", () => {
+    // 'Ingresos por ventas / 7 / 157.888...' no debe devolver 7
+    expect(r.sales).not.toBe(7);
+  });
+});
