@@ -12,6 +12,19 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
-    "e2e": "pnpm --filter @cashflow/web e2e"
+    "e2e": "pnpm --filter @cashflow/web e2e",
+    "db:smoke": "tsx scripts/db-smoke.ts",
+    "gen:balance-pdf": "tsx scripts/gen-balance-pdf.ts",
+    "typecheck": "tsc -p tsconfig.scripts.json --noEmit"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "@types/node": "^20",
+    "dotenv": "^16.4.5",
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "^1.1.1",
+    "@types/pdf-parse": "^1.1.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5"
   }
 }
