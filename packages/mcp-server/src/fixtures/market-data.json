@@ -1,0 +1,25 @@
+{
+  "as_of": "2026-06-01",
+  "source": "mock",
+  "macro": {
+    "t_bond_10y": 0.043,
+    "country_risk_bps": 650,
+    "market_premium": 0.055
+  },
+  "comparables": {
+    "YETI": {
+      "name": "Yeti Holdings, Inc.",
+      "sector": "consumo durable",
+      "price_usd": 38.5,
+      "beta": 1.2,
+      "sector_return": 0.09
+    },
+    "STANLEY": {
+      "name": "Stanley (PMI Worldwide)",
+      "sector": "consumo durable",
+      "price_usd": 42.1,
+      "beta": 1.1,
+      "sector_return": 0.09
+    }
+  }
+}
