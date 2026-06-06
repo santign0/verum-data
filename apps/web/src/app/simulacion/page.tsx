@@ -198,6 +198,7 @@ export default function SimulacionPage() {
                           <input
                             type="number"
                             step="any"
+                            data-testid={`field-${f.key}`}
                             value={toDisplay(values[f.key], f.kind)}
                             placeholder={isMissing ? "Completá este dato" : ""}
                             onChange={(e) =>
