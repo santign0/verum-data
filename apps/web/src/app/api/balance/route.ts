@@ -35,7 +35,10 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  const parsed = parseBalance({ text });
+  // En producción los plazos los pregunta el chat; en preview/local se derivan
+  // automáticamente de los anexos (heurística).
+  const deriveTerms = process.env.VERCEL_ENV !== "production";
+  const parsed = parseBalance({ text, derive_terms: deriveTerms });
 
   // Persistencia best-effort: solo si Supabase está configurado.
   let persisted = false;

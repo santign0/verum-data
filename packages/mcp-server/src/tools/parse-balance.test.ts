@@ -187,4 +187,20 @@ describe("parse_balance — formato NIIF real (T-201/Havanna)", () => {
     expect(r.tax_rate).toBeCloseTo(0.3927, 3);
     expect(r.missing_fields).not.toContain("tax_rate");
   });
+
+  it("NO deriva plazos por defecto (derive_terms=false → los pregunta el chat)", () => {
+    expect(r.collection_days).toBeNull();
+    expect(r.payment_days).toBeNull();
+    expect(r.missing_fields).toContain("collection_days");
+  });
+
+  it("con derive_terms estima el plazo de cobro resolviendo la nota pegada", () => {
+    // 'Créditos por ventas 1621.234.036.070' (nota 16 pegada) / ventas · 365 ≈ 49 días
+    // (descarta la lectura 621.234... que daría >1000 días)
+    const text = NIIF_TEXT + "\nCréditos por ventas 1621.234.036.070";
+    const d = run({ text, derive_terms: true });
+    expect(d.collection_days).toBe(49);
+    expect(d.confidence.collection_days).toBe(0.5);
+    expect(d.missing_fields).not.toContain("collection_days");
+  });
 });

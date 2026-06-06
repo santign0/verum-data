@@ -8,9 +8,13 @@ import type { ToolDef } from "./types.js";
 
 export const inputShape = {
   text: z.string().min(1).describe("Texto plano extraído del PDF del balance"),
+  derive_terms: z
+    .boolean()
+    .default(false)
+    .describe("Estimar plazos de cobro/pago (DSO/DPO) desde los anexos (heurística)"),
 } as const;
 export const inputSchema = z.object(inputShape);
-export type ParseBalanceInput = z.infer<typeof inputSchema>;
+export type ParseBalanceInput = z.input<typeof inputSchema>;
 
 export const outputShape = {
   fiscal_year: z.number().int().nullable(),
@@ -248,7 +252,43 @@ function findDirect(text: string, res: RegExp[], kind: Kind): number | null {
   return null;
 }
 
-export function run(input: ParseBalanceInput): ParseBalanceOutput {
+/**
+ * Estima un plazo (DSO/DPO) en días = monto / base · 365, resolviendo la nota
+ * pegada al monto (ej. "Créditos por ventas16 21.234.036.070"): prueba quitar
+ * 0–3 dígitos de prefijo (el nº de nota) y elige la lectura cuyo plazo cae en
+ * el rango plausible. Devuelve null si ninguna es plausible.
+ */
+export function deriveTermDays(
+  text: string,
+  labels: RegExp[],
+  base: number | null,
+  minDays: number,
+  maxDays: number,
+): number | null {
+  if (!base || base <= 0) return null;
+  for (const label of labels) {
+    const re = new RegExp(label.source, label.flags.includes("g") ? label.flags : label.flags + "g");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const win = text.slice(m.index + m[0].length, m.index + m[0].length + 30);
+      const blob = win.match(/\d[\d.]*\d/);
+      if (m.index === re.lastIndex) re.lastIndex++;
+      if (!blob) continue;
+      const s = blob[0];
+      const firstSeg = s.split(".")[0];
+      for (let cut = 0; cut <= Math.min(3, firstSeg.length - 1); cut++) {
+        const cand = parseEsNumber(s.slice(cut));
+        if (cand === null || cand <= 0) continue;
+        const days = Math.round((cand / base) * 365);
+        if (days >= minDays && days <= maxDays) return days;
+      }
+    }
+  }
+  return null;
+}
+
+export function run(rawInput: ParseBalanceInput): ParseBalanceOutput {
+  const input = inputSchema.parse(rawInput);
   const text = input.text;
   const confidence: Record<string, number> = {};
   const missing: string[] = [];
@@ -280,6 +320,35 @@ export function run(input: ParseBalanceInput): ParseBalanceOutput {
         out.tax_rate = rate;
         confidence.tax_rate = 0.7; // derivado, menor confianza
         const i = missing.indexOf("tax_rate");
+        if (i >= 0) missing.splice(i, 1);
+      }
+    }
+  }
+
+  // Derivación opcional de plazos desde los anexos (solo si se pide; ej. preview).
+  // DSO = créditos por ventas / ventas · 365 ; DPO = proveedores / compras · 365.
+  if (input.derive_terms) {
+    if (out.collection_days === null) {
+      const dso = deriveTermDays(text, [/Créditos por ventas/i], out.sales as number | null, 10, 240);
+      if (dso !== null) {
+        out.collection_days = dso;
+        confidence.collection_days = 0.5; // derivado, baja confianza
+        const i = missing.indexOf("collection_days");
+        if (i >= 0) missing.splice(i, 1);
+      }
+    }
+    if (out.payment_days === null) {
+      const dpo = deriveTermDays(
+        text,
+        [/Cuentas por pagar/i, /Deudas comerciales/i],
+        out.cogs as number | null,
+        10,
+        240,
+      );
+      if (dpo !== null) {
+        out.payment_days = dpo;
+        confidence.payment_days = 0.5;
+        const i = missing.indexOf("payment_days");
         if (i >= 0) missing.splice(i, 1);
       }
     }
