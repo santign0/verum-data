@@ -1,0 +1,27 @@
+{
+  "name": "@cashflow/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server con el motor financiero (WACC, cash flow, VPN, descalce de plazos)",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "cashflow-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "vitest": "^2.1.8",
+    "@types/node": "^20"
+  }
+}

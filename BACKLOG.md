@@ -1,0 +1,117 @@
+# BACKLOG — Tareas para agentes Claude Code
+
+> Ejecutar en orden por fase. Cada tarea es atómica: un agente la toma, la completa y verifica sus criterios de aceptación antes de pasar a la siguiente. Fuente de verdad: `SPEC.md`.
+
+---
+
+## Fase 0 — Fundaciones
+
+### T-001 · Scaffold del monorepo
+**Qué:** Crear monorepo pnpm con `apps/web` (Next.js App Router, TypeScript, Tailwind) y `packages/mcp-server` (TypeScript).
+**Cómo:** `pnpm dlx create-next-app` para la web; `tsc` + `@modelcontextprotocol/sdk` para el server. Configurar `pnpm-workspace.yaml`, ESLint, `.env.example` (ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY).
+**Archivos:** `pnpm-workspace.yaml`, `apps/web/*`, `packages/mcp-server/package.json`, `.env.example`, `.gitignore`.
+**Aceptación:** `pnpm install && pnpm -r build` corre sin errores; `pnpm dev` levanta la web en localhost.
+
+### T-002 · Esquema de base de datos en Supabase
+**Qué:** Crear las tablas del spec (§4.3): `companies`, `balances`, `sessions`, `messages`, `assumptions`, `simulations`.
+**Cómo:** Migración SQL en `supabase/migrations/0001_init.sql`. Cliente tipado en `apps/web/lib/supabase.ts`.
+**Aceptación:** La migración corre limpia en un proyecto Supabase nuevo; insert/select de prueba funciona desde un script `scripts/db-smoke.ts`.
+
+### T-003 · Fixtures de datos mockeados
+**Qué:** Crear `packages/mcp-server/src/fixtures/market-data.json` (T-bond 4.3%, riesgo país 650 bps, market premium 5.5%, comparables YETI/STANLEY con betas) y `fixtures/balance-ejemplo.pdf` (PyME de termos: balance simple de 2 páginas con activos, pasivos, ventas, costos, amortizaciones, costo de deuda).
+**Cómo:** Generar el PDF con script (`scripts/gen-balance-pdf.ts` usando pdf-lib) para que sea reproducible.
+**Aceptación:** El JSON valida contra un schema zod; el PDF se genera y contiene partidas numéricas extraíbles como texto.
+
+---
+
+## Fase 1 — MCP Server (motor financiero)
+
+### T-101 · Esqueleto del MCP server
+**Qué:** Server MCP con transporte stdio que registra las 6 tools del spec (§4.1) con schemas zod de input/output.
+**Archivos:** `packages/mcp-server/src/index.ts`, `src/tools/*.ts`.
+**Aceptación:** `npx @modelcontextprotocol/inspector` lista las 6 tools con sus schemas. El server se puede registrar en Claude Desktop/Code.
+
+### T-102 · Tool `parse_balance`
+**Qué:** Recibe texto plano del balance, devuelve JSON estructurado (activos, pasivos, patrimonio, ventas, costos, amortizaciones, costo de deuda, año fiscal).
+**Cómo:** Parsing por heurísticas + regex sobre el formato del fixture. Devolver `confidence` por campo y lista de campos no encontrados (la IA los preguntará en el chat).
+**Aceptación:** Unit test (vitest) parsea el texto del balance-ejemplo y extrae todas las partidas con valores correctos.
+
+### T-103 · Tool `get_market_data` (mock)
+**Qué:** Recibe ticker/sector, devuelve datos del fixture `market-data.json` con disclaimer `"source": "mock"`.
+**Aceptación:** Unit test: `get_market_data({ticker:"YETI"})` devuelve beta 1.2 y todos los campos del spec.
+
+### T-104 · Tool `calc_wacc`
+**Qué:** Implementa WACC según spec §5.1 (CAPM + riesgo país; Kd del balance; tax shield).
+**Aceptación:** Unit tests con caso de referencia calculado a mano (documentado en el test). Devuelve desglose por componente, no solo el número final.
+
+### T-105 · Tool `project_cashflow`
+**Qué:** Proyección de flujos años 0–5 desde supuestos (inversión inicial, ventas base, crecimiento %, costos fijos/variables, plazos de cobro/pago, impuestos).
+**Aceptación:** Unit tests: caso base documentado; los flujos reflejan el descalce de plazos (capital de trabajo); año 0 = −inversión.
+
+### T-106 · Tool `calc_npv`
+**Qué:** VPN = Σ FCFₜ/(1+WACC)ᵗ − I₀. Devuelve VPN, TIR, veredicto `"verde"|"rojo"` y explicación en lenguaje de dueño de PyME.
+**Aceptación:** Unit tests contra valores verificados con fórmulas financieras estándar (comparar con cálculo numpy/Excel documentado).
+
+### T-107 · Tool `calc_term_gap`
+**Qué:** Valor presente real de una venta cobrada a N días vs. pago a proveedores a M días, con tasa anual dada. Reproduce el ejemplo del spec: $100 a 110 días con tasa alta ≈ $84.
+**Aceptación:** Unit test con el ejemplo del spec; devuelve pérdida absoluta y % por descalce.
+
+---
+
+## Fase 2 — Web App
+
+### T-201 · Upload e ingesta de balance
+**Qué:** Página `/simulacion`: dropzone de PDF → `/api/balance` extrae texto (pdf-parse) → llama `parse_balance` → guarda en `balances` → muestra las partidas extraídas en una card editable ("ancla de verdad").
+**Aceptación:** Subir `balance-ejemplo.pdf` muestra las partidas correctas; quedan persistidas en Supabase; campos con baja confianza se marcan visualmente.
+
+### T-202 · Loop de chat con Claude + tools MCP
+**Qué:** `/api/chat`: loop de tool use con Claude API. Las tools del MCP server se exponen al modelo (importar las funciones del package directamente o vía cliente MCP). System prompt del consultor senior (spec §4.4): entrevista, cuestiona supuestos contra el balance cargado, registra supuestos acordados en `assumptions`, nunca calcula a mano.
+**Archivos:** `apps/web/app/api/chat/route.ts`, `apps/web/lib/agent/system-prompt.ts`, `apps/web/lib/agent/tools.ts`.
+**Aceptación:** Conversación de prueba: proponer crecimiento 30% con histórico negativo → el modelo cuestiona el supuesto. Los cálculos del chat provienen de tool calls (verificable en logs).
+
+### T-203 · UI del chat (ping-pong)
+**Qué:** Componente de chat en `/simulacion`: streaming de respuestas, indicador de tool calls ("calculando WACC…"), historial persistido en `messages`.
+**Aceptación:** El chat funciona end-to-end contra `/api/chat`; refresh de página recupera el historial de la sesión.
+
+### T-204 · Dashboard de resultados
+**Qué:** Cuando el modelo ejecuta `calc_npv`, persistir la simulación y renderizar: veredicto VPN (verde/rojo grande), tabla de flujos 0–5, desglose WACC, card de descalce de plazos ("tu venta de $100 vale $84 hoy").
+**Aceptación:** Tras una simulación completa, el dashboard muestra los 4 bloques con los números de la tool, no inventados; la simulación queda en `simulations`.
+
+### T-205 · Landing + flujo completo
+**Qué:** Landing `/` con problema/solución (1 pantalla, español, tono dueño de PyME) y CTA → `/simulacion`. Pulir navegación del flujo: upload → chat → dashboard.
+**Aceptación:** Un usuario nuevo completa el flujo entero sin instrucciones externas.
+
+---
+
+## Fase 3 — QA y Deploy
+
+### T-301 · Tests E2E con Playwright
+**Qué:** Suite Playwright del flujo crítico: (1) upload del balance-ejemplo y verificación de partidas; (2) conversación scripted (mockear respuesta de Claude API con fixture) hasta el veredicto; (3) dashboard renderiza VPN, flujos y descalce.
+**Archivos:** `apps/web/e2e/*.spec.ts`, `playwright.config.ts`, mocks de la API de Anthropic.
+**Aceptación:** `pnpm e2e` en verde local y en CI.
+
+### T-302 · CI con GitHub Actions
+**Qué:** Workflow: lint + build + unit tests (vitest) + Playwright en cada PR.
+**Aceptación:** Pipeline verde en el repo.
+
+### T-303 · Deploy en Vercel + Supabase producción
+**Qué:** Conectar repo a Vercel, configurar env vars, correr migración en Supabase cloud, verificar el flujo completo en la URL pública.
+**Aceptación:** Demo funcional en URL de Vercel con el balance de ejemplo.
+
+### T-304 · README para entrega (GitHub)
+**Qué:** README.md con: problema (visibilidad financiera de la PyME argentina), solución (consultor IA + motor financiero), demo (GIF/screenshots + URL), arquitectura (diagrama), cómo correr local, cómo conectar el MCP server a Claude Desktop, stack y metodología spec→agent→resultado.
+**Aceptación:** Una persona externa entiende el problema, la solución y puede correr el proyecto siguiendo solo el README.
+
+---
+
+## Dependencias
+
+```
+T-001 → todo lo demás
+T-002 → T-201, T-202, T-204
+T-003 → T-102, T-103, T-201, T-301
+T-101 → T-102…T-107
+T-102…T-107 → T-202
+T-202 → T-203 → T-204 → T-205
+T-205 → T-301 → T-302 → T-303 → T-304
+```

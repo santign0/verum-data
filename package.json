@@ -1,0 +1,17 @@
+{
+  "name": "cashflow-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulador financiero IA para PyMEs argentinas (CashFlow Pilot)",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "pnpm --filter @cashflow/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @cashflow/web e2e"
+  }
+}
