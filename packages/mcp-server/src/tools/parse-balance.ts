@@ -287,6 +287,35 @@ export function deriveTermDays(
   return null;
 }
 
+/**
+ * Estima un monto resolviendo la nota pegada (igual que deriveTermDays) y
+ * eligiendo la primera lectura que cae en un rango plausible [minVal, maxVal].
+ */
+export function deriveAmount(
+  text: string,
+  labels: RegExp[],
+  minVal: number,
+  maxVal: number,
+): number | null {
+  for (const label of labels) {
+    const re = new RegExp(label.source, label.flags.includes("g") ? label.flags : label.flags + "g");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const win = text.slice(m.index + m[0].length, m.index + m[0].length + 30);
+      const blob = win.match(/\d[\d.]*\d/);
+      if (m.index === re.lastIndex) re.lastIndex++;
+      if (!blob) continue;
+      const s = blob[0];
+      const firstSeg = s.split(".")[0];
+      for (let cut = 0; cut <= Math.min(3, firstSeg.length - 1); cut++) {
+        const cand = parseEsNumber(s.slice(cut));
+        if (cand !== null && cand >= minVal && cand <= maxVal) return cand;
+      }
+    }
+  }
+  return null;
+}
+
 export function run(rawInput: ParseBalanceInput): ParseBalanceOutput {
   const input = inputSchema.parse(rawInput);
   const text = input.text;
@@ -349,6 +378,34 @@ export function run(rawInput: ParseBalanceInput): ParseBalanceOutput {
         out.payment_days = dpo;
         confidence.payment_days = 0.5;
         const i = missing.indexOf("payment_days");
+        if (i >= 0) missing.splice(i, 1);
+      }
+    }
+
+    // Deuda financiera (Préstamos) — plausible respecto del pasivo total.
+    const pasivoRef = (out.liabilities_total as number | null) ?? (out.assets_total as number | null);
+    if (out.financial_debt === null && pasivoRef) {
+      const debt = deriveAmount(
+        text,
+        [/Préstamos \(Nota 25\)/i, /Préstamos no corrientes/i, /Préstamos/i],
+        0.05 * pasivoRef,
+        1.5 * pasivoRef,
+      );
+      if (debt !== null) {
+        out.financial_debt = debt;
+        confidence.financial_debt = 0.4;
+        const i = missing.indexOf("financial_debt");
+        if (i >= 0) missing.splice(i, 1);
+      }
+    }
+
+    // Costo de deuda (Kd) derivado = intereses / deuda financiera.
+    if (out.cost_of_debt === null && out.financial_debt && out.interest) {
+      const kd = (out.interest as number) / (out.financial_debt as number);
+      if (kd > 0.02 && kd < 3) {
+        out.cost_of_debt = kd;
+        confidence.cost_of_debt = 0.4;
+        const i = missing.indexOf("cost_of_debt");
         if (i >= 0) missing.splice(i, 1);
       }
     }

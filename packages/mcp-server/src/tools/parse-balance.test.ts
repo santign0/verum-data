@@ -203,4 +203,13 @@ describe("parse_balance — formato NIIF real (T-201/Havanna)", () => {
     expect(d.confidence.collection_days).toBe(0.5);
     expect(d.missing_fields).not.toContain("collection_days");
   });
+
+  it("con derive_terms estima deuda financiera (préstamos) y deriva el Kd", () => {
+    const text = NIIF_TEXT + "\nPréstamos (Nota 25) 35.503.231.856";
+    const d = run({ text, derive_terms: true });
+    expect(d.financial_debt).toBe(35_503_231_856);
+    // Kd = intereses 17.866.594.346 / 35.503.231.856 ≈ 0.503
+    expect(d.cost_of_debt).toBeCloseTo(0.503, 2);
+    expect(d.confidence.financial_debt).toBe(0.4);
+  });
 });
