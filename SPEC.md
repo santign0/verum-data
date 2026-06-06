@@ -122,10 +122,12 @@ Configuración y control de costos (presupuesto ~USD 198 por equipo, tope absolu
 
 `WACC_usd = E/(D+E)·Ke + D/(D+E)·Kd·(1−t)`
 
-- **Beta desapalancado y reapalancado** (no se usa el beta del comparable directo):
-  - `βu = βL_comp / (1 + (1−t)·(D/E)_comp)` — quita el efecto de la deuda del comparable global (YETI).
-  - `βL_pyme = βu · (1 + (1−t)·(D/E)_pyme)` — reapalanca con la estructura de capital de la PyME (D/E del balance).
+- **Beta desapalancado y reapalancado** (no se usa el beta del comparable directo), con **beta de la deuda** `βd` (Hamada con deuda riesgosa):
+  - `βu = (βL_comp + βd·(1−t)·(D/E)_comp) / (1 + (1−t)·(D/E)_comp)` — desapalanca el comparable global (YETI).
+  - `βL_pyme = βu + (βu − βd)·(1−t)·(D/E)_pyme` — reapalanca con la estructura de capital de la PyME (D/E del balance).
+  - **`βd`**: idealmente se estima de los datos del comparable en Yahoo Finance (deuda, equity, beta del equity); en el MVP es un mock = **0.2** (promedio de mercado). Con `βd = 0` se reduce a la fórmula clásica.
   - Por simplicidad del MVP se usa la tasa impositiva local `t` en ambos pasos (aproximación documentada).
+  - Datos del comparable (deuda/equity/beta) provienen de Yahoo Finance → mockeados en `market-data.json`.
 - **Ke (CAPM + riesgo país)** = `risk_free` (T-bond US mock 4.3%) + `βL_pyme · market_premium` (mock 5.5%) + `riesgo país` (mock 650 bps).
 - **Kd** = costo de deuda del balance; con escudo fiscal `Kd·(1−t)`.
 - **Ajuste por inflación (mandatorio, Fisher)**: la tasa anterior está en términos USD; se lleva a pesos nominales:
@@ -143,7 +145,7 @@ Cuando el proyecto es una **nueva unidad de negocio** financiada con deuda signi
 
 ### 5.3 Proyección de flujos (5 años, nominales)
 
-- **Ingresos**: proyectados con el desfasaje financiero real — cobranzas entre **90 y 110 días** después de la venta (capital de trabajo).
+- **Ingresos**: proyectados con el desfasaje financiero real — cobranzas entre **90 y 110 días** después de la venta (capital de trabajo). Los plazos se estiman idealmente de los **anexos del balance**: plazo de cobro `DSO = créditos por ventas / ventas · 365`; plazo de pago `DPO = cuentas por pagar (proveedores) / compras · 365`. En estados NIIF los anexos traen los montos pegados al nº de nota (extracción ambigua), así que por ahora estos plazos se confirman en el ping-pong; la metodología queda documentada para automatizarla.
 - **Tasas e impuestos explícitos** (no un % genérico): **Ingresos Brutos 4,33%** + **tasa municipal** específica (CABA, Mar del Plata, Córdoba — mock en fixtures), ambas sobre ventas. Su omisión "se come" el crédito fiscal de IVA.
 - **Amortizaciones**: derivadas del **valor y vida útil de los activos** del balance (`amortización = valor_activos / vida_útil`), no de un supuesto del usuario.
 - **Impuesto a las ganancias** sobre EBIT positivo (sin escudo en pérdida).

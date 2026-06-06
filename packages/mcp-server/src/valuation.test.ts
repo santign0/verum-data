@@ -25,7 +25,7 @@ describe("runValuation (orquestador del motor)", () => {
 
   it("encadena mercado → WACC → flujos → VPN", () => {
     expect(v.market.ticker).toBe("YETI");
-    expect(v.wacc.wacc).toBeCloseTo(0.41148057, 6); // mismo caso de calc_wacc
+    expect(v.wacc.wacc).toBeCloseTo(0.40800998, 6); // mismo caso de calc_wacc (con βd)
     expect(v.cashflow.cashflows).toHaveLength(6); // año 0..5
     expect(v.cashflow.cashflows[0]).toBe(-50);
   });
