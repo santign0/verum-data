@@ -7,7 +7,6 @@ const nextConfig = {
     serverComponentsExternalPackages: [
       "pdf-parse",
       "@cashflow/mcp-server",
-      "@anthropic-ai/bedrock-sdk",
       "@anthropic-ai/sdk",
       "exceljs",
     ],
