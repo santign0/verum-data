@@ -2,22 +2,33 @@
 @tailwind components;
 @tailwind utilities;
 
+/* La UI está diseñada para fondo claro: forzamos esquema claro para evitar que
+   el dark mode del sistema deje los inputs/textos sin contraste. */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Inputs siempre con texto oscuro sobre fondo claro, sin importar el tema del SO. */
+input,
+textarea,
+select {
+  color: #171717;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #9ca3af; /* neutral-400 */
 }
 
 @layer utilities {
