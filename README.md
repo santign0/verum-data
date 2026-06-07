@@ -29,6 +29,30 @@ puede parecer rentable mientras su operación central muere ("letalidad oculta")
 
 Lo que a un analista senior le toma dos semanas, acá se resuelve en una conversación.
 
+## Demo
+
+**App online:** https://verum-data.vercel.app
+
+### Cómo usar la página
+1. En la home, **"Iniciar simulación"** → vas a `/simulacion`.
+2. **Subí el balance en PDF** (arrastralo al recuadro o hacé clic). La app extrae las
+   partidas y las muestra en una card editable (el "ancla de verdad"); lo que detecta con
+   baja confianza queda en ámbar para que lo completes o corrijas.
+3. **Hablá con el consultor**: el chat arranca solo leyendo tu balance y te hace preguntas
+   para entender el negocio (descubrimiento). Contale qué evaluás (ej. *"quiero abrir una
+   nueva unidad, invierto X y estimo crecer Y% al año"*); va a cuestionar tus supuestos y,
+   con las tools, calcular WACC, flujos, **VPN (verde/amarillo/rojo)** y el descalce de plazos.
+4. **Exportá la planilla** con el botón **"Exportar planilla (Excel)"**: descarga un `.xlsx`
+   con la valuación (VPN en $ y USD, flujos por año, WACC, descalce). La cotización del dólar
+   es editable arriba de la card.
+
+### ⚠️ Nota sobre el balance de prueba
+La app fue **probada y calibrada con el balance de Havanna Holding S.A.** (estado financiero
+NIIF real, incluido en `fixtures/balance-havanna.pdf`). **Con ese balance funciona de forma
+óptima** (extrae todas las partidas y deriva plazos, deuda y Kd). Con otros balances NIIF
+argentinos en español va a funcionar bien en las partidas estándar; lo que no detecte queda
+editable a mano. Para una demo garantizada, usá el balance de Havanna.
+
 ## Arquitectura
 
 Tres capas (detalle y roadmap en [`ARQUITECTURA.md`](ARQUITECTURA.md)). El MVP implementa el
