@@ -31,3 +31,4 @@ pnpm-debug.log*
 .vercel
 .idea/
 .vscode/
+.claude/
