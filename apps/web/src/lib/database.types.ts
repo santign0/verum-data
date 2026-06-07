@@ -126,6 +126,42 @@ export interface Database {
         };
         Relationships: [];
       };
+      company_profile: {
+        Row: {
+          id: string;
+          company_id: string;
+          actividad: string | null;
+          rubro: string | null;
+          modelo_venta: string | null;
+          notas: string | null;
+          perfil_financiero: Json | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id: string;
+          actividad?: string | null;
+          rubro?: string | null;
+          modelo_venta?: string | null;
+          notas?: string | null;
+          perfil_financiero?: Json | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          company_id?: string;
+          actividad?: string | null;
+          rubro?: string | null;
+          modelo_venta?: string | null;
+          notas?: string | null;
+          perfil_financiero?: Json | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       market_metrics: {
         Row: { id: string; key: string; value: number; source: string; fetched_at: string };
         Insert: { id?: string; key: string; value: number; source: string; fetched_at?: string };

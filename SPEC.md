@@ -34,7 +34,7 @@ Lo que a un analista senior le toma dos semanas, la herramienta lo resuelve en u
 | # | Funcionalidad | Descripción |
 |---|---------------|-------------|
 | F1 | Ingesta de balance | Upload de PDF → extracción de partidas clave → persistencia como "ancla de verdad" |
-| F2 | Ping-pong conversacional | Chat con Claude que entrevista al dueño, valida coherencia contra el balance y arma los supuestos del modelo |
+| F2 | Ping-pong conversacional | Chat con Claude que primero **investiga el negocio** (fase de descubrimiento: infiere el perfil financiero del balance y pregunta qué hace la PyME), luego entrevista al dueño, valida coherencia contra el balance y arma los supuestos del modelo |
 | F3 | Motor financiero | WACC, proyección de flujos (5 años), VPN, descalce de plazos, valor presente real de cada venta |
 | F4 | Veredicto y planilla | Resultado VPN verde/amarillo/rojo + tabla de flujos proyectados visible en la UI |
 | F5 | Export a Excel | Planilla de valuación `.xlsx` con los resultados calculados por el motor (sin fórmulas embebidas); supuestos del ping-pong |
