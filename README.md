@@ -114,6 +114,8 @@ pnpm --filter @cashflow/mcp-server build
 - **Root Directory**: `apps/web` (Vercel detecta el workspace pnpm e instala desde la raíz).
 - **Build Command** (`apps/web/vercel.json`): buildea primero `mcp-server` y luego la web.
 - Cargar las env vars del proxy y (opcional) Supabase en el proyecto de Vercel.
+- **Auto-deploy**: el repo está conectado a Vercel — cada push a `main` deploya producción
+  y cada PR genera un preview automáticamente.
 - **Gate de CI**: ningún deploy a producción sin `pnpm -r test` y `pnpm e2e` en verde
   (lint + build + unit + E2E, ver `.github/workflows/ci.yml`). Los pushes a `main` con CI
   rojo no se promueven a prod (branch protection).
