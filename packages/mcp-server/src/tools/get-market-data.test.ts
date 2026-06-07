@@ -16,6 +16,7 @@ describe("get_market_data (T-103)", () => {
     expect(r.debt_to_equity).toBe(0.08);
     expect(r.debt_beta).toBe(0.2);
     expect(r.inflation_annual).toBe(0.2);
+    expect(r.usd_rate).toBeGreaterThan(0);
     expect(r.iibb_rate).toBe(0.0433);
     expect(r.municipal_rates["Mar del Plata"]).toBe(0.012);
     expect(r.source).toBe("mock");

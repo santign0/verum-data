@@ -23,6 +23,7 @@ export const marketDataSchema = z.object({
     market_premium: z.number(),
     inflation_annual: z.number().describe("Inflación anual esperada (decimal)"),
     debt_beta: z.number().describe("Beta de la deuda (promedio de mercado, ~0.2)"),
+    usd_rate: z.number().positive().describe("Cotización del dólar hoy (ARS/USD), editable"),
   }),
   revenue_taxes: z.object({
     iibb_rate: z.number().nonnegative().describe("Ingresos Brutos (decimal, ej. 0.0433)"),

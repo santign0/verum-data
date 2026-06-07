@@ -19,6 +19,7 @@ describe("market-data.json (fixture)", () => {
     expect(data.macro.market_premium).toBe(0.055);
     expect(data.macro.inflation_annual).toBe(0.2);
     expect(data.macro.debt_beta).toBe(0.2);
+    expect(data.macro.usd_rate).toBeGreaterThan(0);
   });
 
   it("incluye el comparable YETI con beta 1.2 y su D/E", () => {

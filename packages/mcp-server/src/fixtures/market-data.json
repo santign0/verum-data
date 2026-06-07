@@ -6,7 +6,8 @@
     "country_risk_bps": 650,
     "market_premium": 0.055,
     "inflation_annual": 0.2,
-    "debt_beta": 0.2
+    "debt_beta": 0.2,
+    "usd_rate": 1200
   },
   "revenue_taxes": {
     "iibb_rate": 0.0433,

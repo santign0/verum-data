@@ -12,10 +12,12 @@ export function ExportButton({
   balance,
   assumptions,
   companyName,
+  usdRate,
 }: {
   balance: ParseBalanceOutput;
   assumptions?: unknown;
   companyName?: string;
+  usdRate?: number;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function ExportButton({
       const res = await fetch("/api/export", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ balance, assumptions, companyName }),
+        body: JSON.stringify({ balance, assumptions, companyName, usd_rate: usdRate }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
