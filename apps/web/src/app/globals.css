@@ -36,3 +36,19 @@ textarea::placeholder {
     text-wrap: balance;
   }
 }
+
+/* Al imprimir / exportar a PDF, expandir el chat para capturar TODA la
+   conversación (sin el recuadro con scroll). Oculta el input de escritura. */
+@media print {
+  .chat-box {
+    height: auto !important;
+  }
+  .chat-scroll {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .chat-noprint {
+    display: none !important;
+  }
+}

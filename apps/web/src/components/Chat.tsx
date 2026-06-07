@@ -72,8 +72,8 @@ export function Chat({ balance }: { balance: ParseBalanceOutput }) {
     <section className="mt-10">
       <h2 className="mb-3 text-lg font-semibold">Hablá con el consultor</h2>
 
-      <div className="flex h-[28rem] flex-col rounded-xl border border-neutral-200">
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <div className="chat-box flex h-[28rem] flex-col rounded-xl border border-neutral-200">
+        <div className="chat-scroll flex-1 space-y-3 overflow-y-auto p-4">
           {visible.length === 0 && loading && (
             <p className="text-sm text-neutral-500">Analizando tu balance…</p>
           )}
@@ -107,7 +107,7 @@ export function Chat({ balance }: { balance: ParseBalanceOutput }) {
             e.preventDefault();
             void send(input);
           }}
-          className="flex gap-2 border-t border-neutral-200 p-3"
+          className="chat-noprint flex gap-2 border-t border-neutral-200 p-3"
         >
           <input
             value={input}
