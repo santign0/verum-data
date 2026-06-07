@@ -62,15 +62,22 @@ function toValues(parsed: ParseBalanceOutput): Values {
   return v;
 }
 
-/** Valor a mostrar en el input (porcentajes en %, el resto tal cual). */
+/** Valor a mostrar en el input. Moneda con separador de miles (10.000.000). */
 function toDisplay(value: number | null, kind: FieldKind): string {
   if (value === null || Number.isNaN(value)) return "";
-  return kind === "percent" ? String(+(value * 100).toFixed(4)) : String(value);
+  if (kind === "money") return value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+  if (kind === "percent") return String(+(value * 100).toFixed(4));
+  return String(value);
 }
 
 /** Valor a guardar a partir del input. */
 function fromDisplay(raw: string, kind: FieldKind): number | null {
   if (raw.trim() === "") return null;
+  if (kind === "money") {
+    // Quita separadores de miles (puntos); coma = decimal.
+    const n = Number(raw.replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, ""));
+    return Number.isNaN(n) ? null : n;
+  }
   const n = Number(raw);
   if (Number.isNaN(n)) return null;
   return kind === "percent" ? n / 100 : n;
@@ -243,7 +250,8 @@ export default function SimulacionPage() {
                           }`}
                         >
                           <input
-                            type="number"
+                            type={f.kind === "money" ? "text" : "number"}
+                            inputMode={f.kind === "money" ? "decimal" : undefined}
                             step="any"
                             data-testid={`field-${f.key}`}
                             value={toDisplay(values[f.key], f.kind)}
