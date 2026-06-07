@@ -138,6 +138,8 @@ export async function POST(req: Request): Promise<Response> {
   s.columns = [{ width: 30 }, { width: 20 }];
   s.addRow(["Supuesto", "Valor"]).font = { bold: true };
   for (const [k, val] of Object.entries(v.inputs)) {
+    // El Kd nominal en pesos se obvia; el que importa (after-tax USD) va en la hoja WACC.
+    if (k === "cost_of_debt") continue;
     s.addRow([k, val as string | number]);
   }
 
