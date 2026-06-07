@@ -5,6 +5,9 @@ import type { ParseBalanceOutput } from "@cashflow/mcp-server/tools/parse-balanc
 import { Chat } from "@/components/Chat";
 import { ExportButton } from "@/components/ExportButton";
 
+// Inflación mock (coincide con market-data.json) para dolarizar el Kd en la UI.
+const INFLATION_MOCK = 0.2;
+
 type FieldKind = "money" | "percent" | "days" | "year";
 type NumericKey = Exclude<keyof ParseBalanceOutput, "confidence" | "missing_fields">;
 
@@ -203,6 +206,34 @@ export default function SimulacionPage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {group.fields.map((f) => {
                     const isMissing = missing.has(f.key);
+
+                    // Kd: mostramos SOLO el costo de deuda después de impuestos y
+                    // dolarizado (el que usa el WACC); el nominal en pesos se obvia.
+                    if (f.key === "cost_of_debt") {
+                      const kd = values.cost_of_debt;
+                      const tax = values.tax_rate;
+                      const kdAtUsd =
+                        kd !== null && tax !== null
+                          ? ((1 + kd) / (1 + INFLATION_MOCK) - 1) * (1 - tax)
+                          : null;
+                      return (
+                        <label key={f.key} className="flex flex-col gap-1">
+                          <span className="text-xs text-neutral-500">
+                            Costo de deuda (Kd) · after-tax, USD
+                          </span>
+                          <div className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
+                            <span className="w-full text-sm text-neutral-800">
+                              {kdAtUsd !== null ? (kdAtUsd * 100).toFixed(1) : "—"}
+                            </span>
+                            <span className="text-xs text-neutral-400">%</span>
+                          </div>
+                          <span className="text-xs text-neutral-400">
+                            Dolarizado y neto de impuestos; es el que entra al WACC.
+                          </span>
+                        </label>
+                      );
+                    }
+
                     return (
                       <label key={f.key} className="flex flex-col gap-1">
                         <span className="text-xs text-neutral-500">{f.label}</span>
@@ -228,14 +259,6 @@ export default function SimulacionPage() {
                             <span className="text-xs text-neutral-400">{suffix[f.kind]}</span>
                           )}
                         </div>
-                        {f.key === "cost_of_debt" &&
-                          values.cost_of_debt !== null &&
-                          values.tax_rate !== null && (
-                            <span className="text-xs text-emerald-700">
-                              Después de impuestos:{" "}
-                              {(values.cost_of_debt * (1 - values.tax_rate) * 100).toFixed(1)}%
-                            </span>
-                          )}
                       </label>
                     );
                   })}
