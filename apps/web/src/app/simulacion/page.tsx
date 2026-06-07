@@ -228,6 +228,14 @@ export default function SimulacionPage() {
                             <span className="text-xs text-neutral-400">{suffix[f.kind]}</span>
                           )}
                         </div>
+                        {f.key === "cost_of_debt" &&
+                          values.cost_of_debt !== null &&
+                          values.tax_rate !== null && (
+                            <span className="text-xs text-emerald-700">
+                              Después de impuestos:{" "}
+                              {(values.cost_of_debt * (1 - values.tax_rate) * 100).toFixed(1)}%
+                            </span>
+                          )}
                       </label>
                     );
                   })}
