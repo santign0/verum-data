@@ -68,6 +68,7 @@ export async function POST(req: Request): Promise<Response> {
   const client = new Anthropic({
     apiKey,
     baseURL: process.env.ANTHROPIC_BASE_URL, // proxy LiteLLM; si no está, API directa
+    maxRetries: 4, // el proxy del evento tiene rate limit; reintentar 429/5xx con backoff
   });
 
   const system = buildSystem(body.balance ?? null, body.assumptions ?? []);
@@ -160,9 +161,20 @@ export async function POST(req: Request): Promise<Response> {
     );
   } catch (e) {
     console.error("[chat] error:", e);
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Error llamando al modelo." },
-      { status: 502 },
-    );
+    const status = (e as { status?: number })?.status;
+    let error: string;
+    let httpStatus = 502;
+    if (status === 429) {
+      error =
+        "El consultor está recibiendo muchas consultas (límite del proxy del evento). " +
+        "Esperá unos segundos y reintentá.";
+      httpStatus = 429;
+    } else if (status === 401 || status === 403) {
+      error = "Problema de autenticación con el proxy del modelo. Revisá la API key.";
+      httpStatus = 502;
+    } else {
+      error = "Tuvimos un problema procesando tu consulta. Reintentá en un momento.";
+    }
+    return NextResponse.json({ error }, { status: httpStatus });
   }
 }
