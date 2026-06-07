@@ -84,6 +84,7 @@ export default function SimulacionPage() {
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [persisted, setPersisted] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [usdRate, setUsdRate] = useState(1200); // dólar hoy (mock), editable a mano
 
   async function upload(file: File) {
     setStatus("loading");
@@ -166,7 +167,18 @@ export default function SimulacionPage() {
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Partidas extraídas</h2>
             <div className="flex items-center gap-2">
-              {parsed && <ExportButton balance={{ ...parsed, ...values }} />}
+              <label className="flex items-center gap-1 text-xs text-neutral-500">
+                Dólar
+                <input
+                  type="number"
+                  step="any"
+                  value={usdRate}
+                  onChange={(e) => setUsdRate(Number(e.target.value) || 0)}
+                  className="w-20 rounded-md border border-neutral-200 px-2 py-1 text-right text-xs"
+                  aria-label="Cotización del dólar (ARS/USD)"
+                />
+              </label>
+              {parsed && <ExportButton balance={{ ...parsed, ...values }} usdRate={usdRate} />}
               <span
                 className={`rounded-full px-3 py-1 text-xs font-medium ${
                   persisted ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"

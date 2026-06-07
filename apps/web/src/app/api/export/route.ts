@@ -9,9 +9,11 @@ interface ExportRequest {
   balance: ParseBalanceOutput;
   assumptions?: unknown;
   companyName?: string;
+  usd_rate?: number; // cotización del dólar (ARS/USD) para mostrar montos en USD
 }
 
 const MONEY = '#,##0';
+const USD = '#,##0';
 const PCT = '0.0%';
 
 export async function POST(req: Request): Promise<Response> {
@@ -28,6 +30,10 @@ export async function POST(req: Request): Promise<Response> {
   const input = buildValuationInput(body.balance, body.assumptions);
   const v = runValuation(input);
 
+  // Cotización del dólar (editable). Default: la del fixture vía get_market_data.
+  const usdRate = body.usd_rate && body.usd_rate > 0 ? body.usd_rate : v.market.usd_rate;
+  const toUsd = (ars: number) => ars / usdRate;
+
   const wb = new ExcelJS.Workbook();
   wb.creator = "Verum Data";
   wb.created = new Date();
@@ -41,12 +47,16 @@ export async function POST(req: Request): Promise<Response> {
   resumen.addRow([]);
   const verdictTxt = { verde: "🟢 VERDE — crea valor", amarillo: "🟡 AMARILLO — equilibrio", rojo: "🔴 ROJO — destruye valor" }[v.npv.verdict];
   resumen.addRow(["Veredicto", verdictTxt]);
-  const vanRow = resumen.addRow(["VAN (VPN)", v.npv.npv]);
+  const vanRow = resumen.addRow(["VAN (VPN) en $", v.npv.npv]);
   vanRow.getCell(2).numFmt = MONEY;
+  const vanUsdRow = resumen.addRow(["VAN (VPN) en USD", toUsd(v.npv.npv)]);
+  vanUsdRow.getCell(2).numFmt = USD;
   const tirRow = resumen.addRow(["TIR", v.npv.irr ?? "n/d"]);
   if (v.npv.irr !== null) tirRow.getCell(2).numFmt = PCT;
   const waccRow = resumen.addRow(["WACC (nominal $)", v.wacc.wacc]);
   waccRow.getCell(2).numFmt = PCT;
+  const rateRow = resumen.addRow(["Cotización dólar (ARS/USD)", usdRate]);
+  rateRow.getCell(2).numFmt = MONEY;
 
   // ---- WACC ----
   const w = wb.addWorksheet("WACC");
@@ -99,6 +109,7 @@ export async function POST(req: Request): Promise<Response> {
   line("Δ Capital de trabajo", "", rows.map((r) => -r.change_in_working_capital));
   line("Inversión inicial", -input.initial_investment, rows.map(() => 0));
   line("Flujo de fondos (FCF)", v.cashflow.cashflows[0], v.cashflow.cashflows.slice(1));
+  line("FCF en USD", toUsd(v.cashflow.cashflows[0]), v.cashflow.cashflows.slice(1).map(toUsd));
   const discounted = v.cashflow.cashflows.map((cf, t) => cf / (1 + wacc) ** t);
   line("FCF descontado", discounted[0], discounted.slice(1));
   const vanRow2 = f.addRow(["VAN (Σ FCF descontado)", v.npv.npv]);
