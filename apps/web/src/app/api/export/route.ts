@@ -29,13 +29,13 @@ export async function POST(req: Request): Promise<Response> {
   const v = runValuation(input);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "CashFlow Pilot";
+  wb.creator = "Verum Data";
   wb.created = new Date();
 
   // ---- Resumen ----
   const resumen = wb.addWorksheet("Resumen");
   resumen.columns = [{ width: 32 }, { width: 22 }];
-  resumen.addRow(["CashFlow Pilot — Valuación"]);
+  resumen.addRow(["Verum Data — Valuación"]);
   resumen.getRow(1).font = { bold: true, size: 14 };
   resumen.addRow([body.companyName ?? "Empresa", ""]);
   resumen.addRow([]);

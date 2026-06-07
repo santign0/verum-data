@@ -14,7 +14,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "CashFlow Pilot — Simulador financiero para PyMEs",
+  title: "Verum Data — Simulador financiero para PyMEs",
   description:
     "Consultor financiero IA para PyMEs argentinas: ingesta de balance, ping-pong de supuestos y veredicto de viabilidad (WACC, flujos, VPN, descalce de plazos).",
 };
