@@ -126,6 +126,42 @@ export interface Database {
         };
         Relationships: [];
       };
+      market_metrics: {
+        Row: { id: string; key: string; value: number; source: string; fetched_at: string };
+        Insert: { id?: string; key: string; value: number; source: string; fetched_at?: string };
+        Update: { id?: string; key?: string; value?: number; source?: string; fetched_at?: string };
+        Relationships: [];
+      };
+      legal_kb: {
+        Row: {
+          id: string;
+          tema: string;
+          seccion: string;
+          contenido: string;
+          fuente: string;
+          vigencia: string | null;
+          fetched_at: string;
+        };
+        Insert: {
+          id?: string;
+          tema: string;
+          seccion: string;
+          contenido: string;
+          fuente: string;
+          vigencia?: string | null;
+          fetched_at?: string;
+        };
+        Update: {
+          id?: string;
+          tema?: string;
+          seccion?: string;
+          contenido?: string;
+          fuente?: string;
+          vigencia?: string | null;
+          fetched_at?: string;
+        };
+        Relationships: [];
+      };
       simulations: {
         Row: {
           id: string;

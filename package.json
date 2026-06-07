@@ -14,6 +14,7 @@
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @cashflow/mcp-server build && pnpm --filter @cashflow/web e2e",
     "db:smoke": "tsx scripts/db-smoke.ts",
+    "db:seed-market": "tsx scripts/seed-market-metrics.ts",
     "gen:balance-pdf": "tsx scripts/gen-balance-pdf.ts",
     "typecheck": "tsc -p tsconfig.scripts.json --noEmit"
   },

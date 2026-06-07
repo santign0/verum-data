@@ -12,6 +12,7 @@ const EXPECTED = [
   "project_cashflow",
   "calc_npv",
   "calc_term_gap",
+  "validar_supuesto",
 ];
 
 async function connect() {
@@ -23,11 +24,11 @@ async function connect() {
 }
 
 describe("MCP server (T-101)", () => {
-  it("registra exactamente las 7 tools del spec", () => {
+  it("registra exactamente las 8 tools del spec", () => {
     expect(toolDefs.map((t) => t.name).sort()).toEqual([...EXPECTED].sort());
   });
 
-  it("lista las 7 tools vía el protocolo MCP con su input schema", async () => {
+  it("lista las 8 tools vía el protocolo MCP con su input schema", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
 

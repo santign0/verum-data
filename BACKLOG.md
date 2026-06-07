@@ -60,6 +60,12 @@
 **Qué:** APV (Adjusted Present Value) según spec §5.2, para nuevas unidades de negocio con deuda significativa donde el apalancamiento NO es estable: `APV = VPN(flujos, Ku) + VP(escudo fiscal)`. Ku = costo de capital sin apalancar (beta desapalancado) ajustado por inflación; escudo fiscal `t·interés_t` descontado a Kd. Devuelve veredicto de tres niveles (§5.4) y desglose (base sin deuda + valor del escudo).
 **Aceptación:** Unit tests con caso de referencia a mano (VPN sin deuda + VP del escudo); valida que con deuda 0 APV = VPN sin apalancar. Documentar cuándo la IA elige APV vs. WACC.
 
+### T-109 · Tool `validar_supuesto` (agente cuestionador)
+**Qué:** Tool `validar_supuesto(key, valor_propuesto)` en el MCP server (ARQUITECTURA §4). Compara el supuesto contra evidencia disponible —histórico del balance parseado y benchmarks de `fixtures/market-data.json`— y devuelve `{plausibilidad: "alta"|"media"|"baja", evidencia: [...]}` con schema zod. Integrarla al system prompt: si la plausibilidad es media/baja, el modelo cuestiona el supuesto ANTES de registrarlo; si el usuario insiste, etiqueta el escenario como "optimista" y ofrece correr el caso conservador en paralelo.
+**Archivos:** `packages/mcp-server/src/tools/validar-supuesto.ts`, `apps/web/src/lib/agent/system-prompt.ts`.
+**Aceptación:** Unit tests: crecimiento propuesto 50% con histórico −5% → plausibilidad "baja" con la evidencia correcta. El system prompt instruye el cuestionamiento previo al registro.
+**Estado:** ✅ implementada (la tool es la 8ª del server; 5 unit tests en verde; regla agregada al system prompt).
+
 ---
 
 ## Fase 2 — Web App
@@ -127,8 +133,20 @@
 T-001 → todo lo demás
 T-002 → T-201, T-202, T-204
 T-003 → T-102, T-103, T-201, T-301
-T-101 → T-102…T-108
-T-102…T-108 → T-202
+T-101 → T-102…T-109
+T-102…T-109 → T-202
 T-202 → T-203 → T-204 → T-205
 T-205 → T-301 → T-302 → T-303 → T-304
 ```
+
+---
+
+## Roadmap post-MVP (épicas, sin atomizar)
+
+Visión completa en [`ARQUITECTURA.md`](ARQUITECTURA.md) §5-6. El MVP cubre el Grupo B; estas épicas son la expansión natural y se atomizarán al planificarlas.
+
+- **v1.1 — Escenarios comparados**: además de `validar_supuesto` (ya en T-109), correr en paralelo escenario optimista vs. conservador y comparar VPNs en el dashboard.
+- **v2 — Integración Tango + Grupo A** (ARQUITECTURA §3, §5-A): pipeline de ingesta de Tango vía **API REST** (facturación, plazos reales de cobro, clientes, stock) → tablas operativas; tools de consulta `query_*` (ventas, rentabilidad, sueldos, cobranzas, stock, proveedores) con cita de fuente obligatoria.
+- **v2.x — Pipelines reales (reemplazan mocks)** (ARQUITECTURA §3): jobs programados (Vercel Cron / Supabase Edge Functions) que llenan `market_metrics` (mercado: Yahoo Finance, T-bonds, riesgo país) y `legal_kb` (marcos contable/tributario/laboral).
+- **v2.x — Grupo C, marco legal + disclaimer** (ARQUITECTURA §5-C): cálculo de indemnizaciones por despido sobre `legal_kb`, siempre con "validalo con tu abogado".
+- **v2.x — Grupo D, research con fuentes** (ARQUITECTURA §5-D): reemplazo de materias primas caras vía búsqueda web citada. Es research, no finanzas: feature separada del motor.

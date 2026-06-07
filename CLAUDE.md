@@ -5,6 +5,7 @@ Simulador financiero IA para PyMEs argentinas: ingesta de balance (PDF) + chat c
 
 ## Metodología
 **spec → agent → resultado.**
+0. `ARQUITECTURA.md` define la arquitectura objetivo (3 capas + roadmap por grupos); el MVP implementa solo el Grupo B.
 1. Leé `SPEC.md` (fuente de verdad del producto) antes de tocar código.
 2. Tomá UNA tarea de `BACKLOG.md`, respetando dependencias y orden de fases.
 3. Implementá, verificá los criterios de aceptación de la tarea, y recién ahí pasá a la siguiente.
@@ -24,6 +25,8 @@ Simulador financiero IA para PyMEs argentinas: ingesta de balance (PDF) + chat c
 - Sin auth en el MVP: una sola sesión demo.
 - Validar inputs/outputs de tools con zod.
 - Fórmulas financieras: seguir SPEC.md §5 al pie de la letra; los unit tests deben documentar el cálculo de referencia.
+- **El LLM nunca scrapea ni consulta fuentes externas en tiempo de conversación**: lee datos ya ingestados en Supabase (o fixtures). La ingesta es responsabilidad de **pipelines programados** (ver `ARQUITECTURA.md`).
+- **Nunca recomendar inversiones de mercado** (comprar acciones, etc.): el enfoque es cotizar flujos y comparar escenarios. Evita además el territorio regulatorio del asesoramiento financiero.
 
 ## Reglas del LLM y presupuesto (~USD 198 por equipo, tope absoluto)
 - **Proveedor: proxy del evento (LiteLLM sobre Bedrock)**, consumido con `@anthropic-ai/sdk` apuntando a `ANTHROPIC_BASE_URL` con la key `sk-...` (`ANTHROPIC_AUTH_TOKEN`). Requiere `NODE_TLS_REJECT_UNAUTHORIZED=0` (cert autofirmado).
