@@ -33,7 +33,16 @@ const saveAssumptionsInput = z.object({
     .min(1),
 });
 
-/** Lista de tools expuestas al modelo: las 7 financieras + save_assumptions. */
+const saveProfileInput = z.object({
+  actividad: z.string().optional().describe("Qué hace el negocio"),
+  rubro: z.string().optional().describe("Sector / industria"),
+  modelo_venta: z.string().optional().describe("Cómo vende: mayorista/minorista/mixto, canales"),
+  notas: z.string().optional().describe("Otras notas del descubrimiento"),
+});
+
+const DEMO_COMPANY = "Demo PyME";
+
+/** Lista de tools expuestas al modelo: el motor + save_assumptions + save_profile. */
 export function agentTools(): AgentTool[] {
   const financial = toolDefs.map((d) => ({
     name: d.name,
@@ -46,6 +55,13 @@ export function agentTools(): AgentTool[] {
       "Registra los supuestos acordados con el dueño (clave/valor) para persistirlos como " +
       "memoria de largo plazo de la sesión. Usala cada vez que cierres un supuesto.",
     input_schema: jsonSchema(saveAssumptionsInput),
+  });
+  financial.push({
+    name: "save_profile",
+    description:
+      "Guarda el perfil del negocio descubierto (actividad, rubro, modelo de venta, notas). " +
+      "Usala al cerrar la fase de descubrimiento, antes de simular.",
+    input_schema: jsonSchema(saveProfileInput),
   });
   return financial;
 }
@@ -75,6 +91,36 @@ export async function executeTool(
     const { error } = await supabase.from("assumptions").insert(rows);
     if (error) return { saved: 0, error: error.message };
     return { saved: rows.length };
+  }
+
+  if (name === "save_profile") {
+    const profile = saveProfileInput.parse(input);
+    const supabase = getSupabase();
+    if (!supabase) return { saved: 0, note: "no persistido (sin Supabase)" };
+    // Empresa demo (find-or-create), igual que en /api/balance.
+    const { data: existing } = await supabase
+      .from("companies")
+      .select("id")
+      .eq("name", DEMO_COMPANY)
+      .limit(1)
+      .maybeSingle();
+    let companyId = existing?.id;
+    if (!companyId) {
+      const { data: created, error } = await supabase
+        .from("companies")
+        .insert({ name: DEMO_COMPANY })
+        .select("id")
+        .single();
+      if (error) return { saved: 0, error: error.message };
+      companyId = created.id;
+    }
+    const { error } = await supabase
+      .from("company_profile")
+      .upsert({ company_id: companyId, ...profile, updated_at: new Date().toISOString() }, {
+        onConflict: "company_id",
+      });
+    if (error) return { saved: 0, error: error.message };
+    return { saved: 1 };
   }
 
   const def = defByName.get(name);

@@ -66,6 +66,12 @@
 **Aceptación:** Unit tests: crecimiento propuesto 50% con histórico −5% → plausibilidad "baja" con la evidencia correcta. El system prompt instruye el cuestionamiento previo al registro.
 **Estado:** ✅ implementada (la tool es la 8ª del server; 5 unit tests en verde; regla agregada al system prompt).
 
+### T-110 · Fase de descubrimiento del negocio
+**Qué:** Antes de simular, la IA investiga **qué hace** la PyME (descubrimiento guiado, sin scraping): tool `perfil_financiero` que infiere señales del balance (márgenes, endeudamiento, liquidez, descalce, "letalidad oculta"); el system prompt arranca con una fase de descubrimiento (presenta lo inferido + pregunta actividad/rubro/modelo de venta) y guarda el perfil con `save_profile` en la tabla `company_profile`. El dueño no salta directo a los números.
+**Archivos:** `packages/mcp-server/src/tools/perfil-financiero.ts`, `apps/web/src/lib/agent/system-prompt.ts`, `apps/web/src/lib/agent/tools.ts`, `supabase/migrations/0003_company_profile.sql`.
+**Aceptación:** ante un "decime directo si conviene X", la IA infiere del balance y conduce el descubrimiento antes de simular; el perfil se persiste en `company_profile`.
+**Estado:** ✅ implementada (perfil_financiero = 9ª tool, 4 tests; save_profile; verificado end-to-end con el chat).
+
 ---
 
 ## Fase 2 — Web App

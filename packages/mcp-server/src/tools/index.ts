@@ -7,8 +7,9 @@ import { def as projectCashflow } from "./project-cashflow.js";
 import { def as calcNpv } from "./calc-npv.js";
 import { def as calcTermGap } from "./calc-term-gap.js";
 import { def as validarSupuesto } from "./validar-supuesto.js";
+import { def as perfilFinanciero } from "./perfil-financiero.js";
 
-/** Las 8 tools del SPEC §4.1 (motor financiero + validador de supuestos). */
+/** Tools del SPEC §4.1 (motor financiero + validador + perfil del negocio). */
 export const toolDefs: ToolDef[] = [
   parseBalance,
   getMarketData,
@@ -18,6 +19,7 @@ export const toolDefs: ToolDef[] = [
   calcNpv,
   calcTermGap,
   validarSupuesto,
+  perfilFinanciero,
 ];
 
 export { registerToolDef } from "./types.js";
