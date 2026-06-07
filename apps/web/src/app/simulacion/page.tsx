@@ -84,7 +84,7 @@ export default function SimulacionPage() {
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [persisted, setPersisted] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [usdRate, setUsdRate] = useState(1200); // dólar hoy (mock), editable a mano
+  const [usdRate, setUsdRate] = useState(1460); // dólar hoy (mock), editable a mano
 
   async function upload(file: File) {
     setStatus("loading");
