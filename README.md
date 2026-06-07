@@ -1,4 +1,4 @@
-# CashFlow Pilot
+# Verum Data
 
 **Consultor financiero IA para PyMEs argentinas.** Subís tu balance, conversás con un
 consultor senior que cuestiona tus supuestos contra los números reales, y obtenés un

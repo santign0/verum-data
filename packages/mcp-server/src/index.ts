@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * CashFlow Pilot — MCP Server (motor financiero).
+ * Verum Data — MCP Server (motor financiero).
  *
  * Expone las 6 tools financieras del SPEC §4.1 vía transporte stdio.
  * Conectable a Claude Desktop / Claude Code, o consumido por la web app.

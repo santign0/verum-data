@@ -121,7 +121,7 @@ export default function SimulacionPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
       <header className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight">CashFlow Pilot</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Verum Data</h1>
         <p className="mt-1 text-sm text-neutral-500">
           Subí el balance de tu PyME. Es el <strong>ancla de verdad</strong>: a partir de
           ahí construimos la simulación.

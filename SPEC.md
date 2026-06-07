@@ -1,4 +1,4 @@
-# SPEC — Simulador Financiero IA para PyMEs ("CashFlow Pilot")
+# SPEC — Simulador Financiero IA para PyMEs ("Verum Data")
 
 > Metodología del proyecto: **spec → agent → resultado**. Este documento es el "qué" y el "cómo".
 > Los agentes de Claude Code ejecutan las tareas de `BACKLOG.md` usando este spec como fuente de verdad.

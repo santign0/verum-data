@@ -4,7 +4,7 @@ export default function Home() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-16">
       <span className="mb-3 text-sm font-semibold uppercase tracking-wide text-emerald-600">
-        CashFlow Pilot
+        Verum Data
       </span>
       <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
         Un consultor financiero senior para tu PyME, en una conversación.
