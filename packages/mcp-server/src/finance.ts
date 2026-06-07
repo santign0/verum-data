@@ -45,3 +45,8 @@ export function capm(
 export function fisherNominal(rate: number, inflation: number): number {
   return (1 + rate) * (1 + inflation) - 1;
 }
+
+/** Fisher inverso: pasa una tasa nominal en pesos a términos reales/USD (dolariza). */
+export function fisherReal(nominalRate: number, inflation: number): number {
+  return (1 + nominalRate) / (1 + inflation) - 1;
+}

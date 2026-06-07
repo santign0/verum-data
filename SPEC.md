@@ -129,7 +129,7 @@ Configuración y control de costos (presupuesto ~USD 198 por equipo, tope absolu
   - Por simplicidad del MVP se usa la tasa impositiva local `t` en ambos pasos (aproximación documentada).
   - Datos del comparable (deuda/equity/beta) provienen de Yahoo Finance → mockeados en `market-data.json`.
 - **Ke (CAPM + riesgo país)** = `risk_free` (T-bond US mock 4.3%) + `βL_pyme · market_premium` (mock 5.5%) + `riesgo país` (mock 650 bps).
-- **Kd** = costo de deuda del balance; con escudo fiscal `Kd·(1−t)`.
+- **Kd** = costo de deuda del balance; con escudo fiscal `Kd·(1−t)`. Si el Kd es **nominal en pesos** (caso argentino), se **dolariza** antes de combinarlo con Ke (USD): `Kd_usd = (1+Kd_pesos)/(1+inflación) − 1` (Fisher inverso), para no mezclar monedas en el WACC.
 - **Ajuste por inflación (mandatorio, Fisher)**: la tasa anterior está en términos USD; se lleva a pesos nominales:
   `WACC = (1 + WACC_usd)·(1 + inflación) − 1` (inflación mock anual). Sin este ajuste el modelo no refleja la realidad argentina.
 
