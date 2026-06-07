@@ -81,6 +81,10 @@ Scripts útiles: `pnpm gen:balance-pdf` (genera el balance de ejemplo), `pnpm db
 (smoke de Supabase), `pnpm db:seed-market` (siembra `market_metrics` desde el fixture),
 `pnpm typecheck` (scripts).
 
+**Balances de ejemplo** (para probar la ingesta en `/simulacion`): `fixtures/balance-ejemplo.pdf`
+(PyME simple generada) y `fixtures/balance-havanna.pdf` (estado financiero **NIIF real** de
+Havanna Holding S.A., público, para replicar el parser de balances reales).
+
 ### Variables de entorno (`.env`)
 
 ```
