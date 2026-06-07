@@ -3,6 +3,8 @@
 > Metodología del proyecto: **spec → agent → resultado**. Este documento es el "qué" y el "cómo".
 > Los agentes de Claude Code ejecutan las tareas de `BACKLOG.md` usando este spec como fuente de verdad.
 > Documento de origen: `Análisis Estratégico_ IA para la Supervivencia y Optimización Financiera de la PyME Argentina.pdf`
+>
+> **Arquitectura objetivo:** ver [`ARQUITECTURA.md`](ARQUITECTURA.md) (3 capas: motor de cálculo / datos con pipelines de ingesta / orquestador LLM, y roadmap por grupos A-D). Este MVP implementa **solo el Grupo B** (motor financiero) con datos de mercado **mockeados** (fixture); los pipelines reales (mercado, legal, Tango) y los Grupos A/C/D son post-MVP.
 
 ---
 
