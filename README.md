@@ -29,29 +29,61 @@ puede parecer rentable mientras su operación central muere ("letalidad oculta")
 
 Lo que a un analista senior le toma dos semanas, acá se resuelve en una conversación.
 
-## Demo
+## 🚀 Probala vos mismo (paso a paso)
 
-**App online:** https://verum-data.vercel.app
+**App online:** **https://verum-data.vercel.app**
 
-### Cómo usar la página
-1. En la home, **"Iniciar simulación"** → vas a `/simulacion`.
-2. **Subí el balance en PDF** (arrastralo al recuadro o hacé clic). La app extrae las
-   partidas y las muestra en una card editable (el "ancla de verdad"); lo que detecta con
-   baja confianza queda en ámbar para que lo completes o corrijas.
-3. **Hablá con el consultor**: el chat arranca solo leyendo tu balance y te hace preguntas
-   para entender el negocio (descubrimiento). Contale qué evaluás (ej. *"quiero abrir una
-   nueva unidad, invierto X y estimo crecer Y% al año"*); va a cuestionar tus supuestos y,
-   con las tools, calcular WACC, flujos, **VPN (verde/amarillo/rojo)** y el descalce de plazos.
-4. **Exportá la planilla** con el botón **"Exportar planilla (Excel)"**: descarga un `.xlsx`
-   con la valuación (VPN en $ y USD, flujos por año, WACC, descalce). La cotización del dólar
-   es editable arriba de la card.
+### Paso 0 — Descargá el balance de prueba
+La app necesita un balance en PDF. Usá este (estado financiero **real** de Havanna Holding S.A.,
+público), con el que la herramienta está calibrada y funciona de forma óptima:
 
-### ⚠️ Nota sobre el balance de prueba
-La app fue **probada y calibrada con el balance de Havanna Holding S.A.** (estado financiero
-NIIF real, incluido en `fixtures/balance-havanna.pdf`). **Con ese balance funciona de forma
-óptima** (extrae todas las partidas y deriva plazos, deuda y Kd). Con otros balances NIIF
-argentinos en español va a funcionar bien en las partidas estándar; lo que no detecte queda
-editable a mano. Para una demo garantizada, usá el balance de Havanna.
+➡️ **Descargar:** https://github.com/santign0/verum-data/raw/main/fixtures/balance-havanna.pdf
+
+(Guardalo en tu compu; lo vas a subir en el paso 2.)
+
+### Paso 1 — Entrá y arrancá
+Abrí **https://verum-data.vercel.app** → botón **"Iniciar simulación"**.
+
+### Paso 2 — Cargá el balance
+**Arrastrá el PDF** que descargaste al recuadro (o hacé clic para elegirlo). En un segundo, la
+app **lee el balance solo** y muestra las **partidas extraídas**.
+
+### Paso 3 — Mirá lo que entendió ("ancla de verdad")
+Vas a ver los números del balance, ya ordenados y editables:
+- **Activos, pasivos y patrimonio** (ej. Total del Activo $137.575.236.539).
+- **Resultados**: ventas, costo de ventas, EBIT, resultado neto.
+- **Condiciones financieras**: **costo de deuda (Kd) ya dolarizado y neto de impuestos**, tasa
+  de impuesto, plazos de cobro y pago. Todo se puede corregir a mano si querés.
+
+### Paso 4 — Conversá con el consultor (lo más interesante 👇)
+El chat **abre solo** leyendo tu balance y te hace preguntas para entender el negocio. **Animate
+a tirarle consultas reales** — probá, por ejemplo:
+- *"¿Mi negocio crea o destruye valor?"*
+- *"Quiero abrir una nueva línea de alfajores premium: invierto 50.000 millones y estimo crecer
+  30% al año. ¿Conviene?"*
+- *"¿Cuánto me cuesta cobrar a 90 días?"* (descalce de plazos)
+- *"¿Y si en vez de crecer 30% crezco 10%? Compará los dos escenarios."*
+- *"¿Conviene financiar esa unidad con deuda nueva?"*
+
+Va a **cuestionar tus supuestos** (si proponés un crecimiento irreal te lo marca con evidencia
+del balance) y, para cada número, usar el motor financiero: **WACC, flujos proyectados, VPN con
+veredicto 🟢 verde / 🟡 amarillo / 🔴 rojo, TIR y descalce de plazos**. Ningún número está
+inventado: todos salen de las herramientas de cálculo.
+
+### Paso 5 — Llevate la planilla
+Botón **"Exportar planilla (Excel)"** (arriba de las partidas): descarga un `.xlsx` con la
+valuación completa — **VPN en $ y en USD**, flujos año por año, desglose del WACC y el descalce.
+La **cotización del dólar es editable** (al lado del botón) por si querés otro tipo de cambio.
+
+> 💡 Tips: el consultor responde mejor si le das contexto (qué hacés, montos, plazos). Si el
+> chat tarda o avisa que hay muchas consultas, esperá unos segundos y reintentá (es el límite
+> del proxy compartido del evento). La ingesta del balance y el Excel funcionan siempre.
+
+### Nota técnica
+La herramienta está **probada y calibrada con el balance de Havanna** (incluido en
+`fixtures/balance-havanna.pdf`): con él extrae todas las partidas y deriva plazos, deuda y Kd.
+Con otros balances NIIF argentinos en español funciona en las partidas estándar; lo que no
+detecte queda editable a mano. **Para la mejor experiencia, usá el balance de Havanna.**
 
 ## Arquitectura
 
