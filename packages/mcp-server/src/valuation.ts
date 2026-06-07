@@ -54,6 +54,7 @@ export function runValuation(rawInput: ValuationInput): Valuation {
     equity: input.equity,
     debt: input.debt,
     cost_of_debt: input.cost_of_debt,
+    cost_of_debt_is_ars_nominal: true, // el Kd del balance argentino es nominal en pesos
     tax_rate: input.tax_rate,
     risk_free: market.t_bond_10y,
     comparable_beta: market.beta,

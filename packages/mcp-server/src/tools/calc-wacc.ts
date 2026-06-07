@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ToolDef } from "./types.js";
-import { unleverBeta, releverBeta, capm, fisherNominal } from "../finance.js";
+import { unleverBeta, releverBeta, capm, fisherNominal, fisherReal } from "../finance.js";
 
 /**
  * calc_wacc (SPEC §5.1). Estructura de capital estable.
@@ -16,6 +16,10 @@ export const inputShape = {
   equity: z.number().positive().describe("E: patrimonio neto de la PyME (del balance)"),
   debt: z.number().nonnegative().describe("D: deuda financiera de la PyME (del balance)"),
   cost_of_debt: z.number().describe("Kd: costo de deuda del balance (decimal, ej. 0.218)"),
+  cost_of_debt_is_ars_nominal: z
+    .boolean()
+    .default(false)
+    .describe("Si el Kd es nominal en pesos, se dolariza (Fisher inverso) antes del WACC"),
   tax_rate: z.number().min(0).max(1).describe("t: tasa de impuesto a las ganancias (decimal)"),
   risk_free: z.number().describe("Tasa libre de riesgo (T-bond US, decimal)"),
   comparable_beta: z.number().describe("Beta apalancado del comparable global (ej. YETI)"),
@@ -32,7 +36,9 @@ export const outputShape = {
   wacc: z.number().describe("WACC nominal en pesos (ajustado por inflación) — tasa de descuento"),
   wacc_usd: z.number().describe("WACC en términos USD, antes del ajuste por inflación"),
   ke: z.number().describe("Costo del patrimonio (CAPM + riesgo país)"),
-  kd_after_tax: z.number(),
+  cost_of_debt_input: z.number().describe("Kd tal como entró"),
+  cost_of_debt_usd: z.number().describe("Kd dolarizado (USD) usado en el WACC"),
+  kd_after_tax: z.number().describe("Kd (USD) después del escudo fiscal"),
   weight_equity: z.number(),
   weight_debt: z.number(),
   beta_unlevered: z.number(),
@@ -76,8 +82,12 @@ export function run(rawInput: CalcWaccInput): CalcWaccOutput {
   const beta_relevered = releverBeta(beta_unlevered, pyme_debt_to_equity, tax_rate, debt_beta);
 
   // Ke (CAPM + riesgo país) y Kd con escudo fiscal.
+  // Si el Kd viene nominal en pesos, se dolariza para ser coherente con Ke (USD).
   const ke = capm(risk_free, beta_relevered, market_premium, country_risk);
-  const kd_after_tax = cost_of_debt * (1 - tax_rate);
+  const cost_of_debt_usd = input.cost_of_debt_is_ars_nominal
+    ? fisherReal(cost_of_debt, inflation_annual)
+    : cost_of_debt;
+  const kd_after_tax = cost_of_debt_usd * (1 - tax_rate);
 
   // Ponderaciones y WACC en USD; luego ajuste por inflación a pesos nominales.
   const total = equity + debt;
@@ -97,6 +107,8 @@ export function run(rawInput: CalcWaccInput): CalcWaccOutput {
     wacc,
     wacc_usd,
     ke,
+    cost_of_debt_input: cost_of_debt,
+    cost_of_debt_usd,
     kd_after_tax,
     weight_equity,
     weight_debt,

@@ -73,4 +73,17 @@ describe("calc_wacc (T-104)", () => {
     expect(r2.weight_debt).toBe(0);
     expect(r2.beta_relevered).toBeCloseTo(r2.beta_unlevered, 10);
   });
+
+  it("por defecto el Kd no se dolariza (cost_of_debt_usd = Kd de entrada)", () => {
+    expect(r.cost_of_debt_usd).toBe(0.218);
+    expect(r.kd_after_tax).toBeCloseTo(0.1417, 10);
+  });
+
+  it("con cost_of_debt_is_ars_nominal dolariza el Kd (Fisher inverso)", () => {
+    const r2 = run({ ...INPUT, cost_of_debt_is_ars_nominal: true });
+    // (1.218 / 1.20) − 1 = 0.015
+    expect(r2.cost_of_debt_usd).toBeCloseTo(0.015, 6);
+    expect(r2.cost_of_debt_input).toBe(0.218);
+    expect(r2.kd_after_tax).toBeCloseTo(0.015 * 0.65, 8);
+  });
 });
